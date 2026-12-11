@@ -1,0 +1,58 @@
+[
+  {
+    "chunk_id": "CIT:NSPS2022:p18:sec4",
+    "doc_id": "MOHFW_NSPS_2022",
+    "corpus": "public_health",
+    "authority_tier": 1,
+    "jurisdiction": "IN",
+    "effective_date": "2022-11-21",
+    "status": "active",
+    "page_number": 18,
+    "section_ref": "Sec. 4.1",
+    "source_url": "https://mohfw.gov.in/nsps-2022",
+    "text": "MoHFW National Suicide Prevention Strategy (2022): Establish early warning identification, 3-tier severity triage (Tier 1 Distress: same-day support; Tier 2 Elevated Risk: 15-minute escalation; Tier 3 Imminent Danger: immediate 0-minute response), and gatekeeper training for hostel staff. Campus staff must never diagnose.",
+    "sha256": "94c042ef24a3a7ab4d556b4ba2d8662721f86b666cf42dedb3f0c4d29db8c0ee"
+  },
+  {
+    "chunk_id": "CIT:TELEMANAS:p2:sec1",
+    "doc_id": "TELE_MANAS",
+    "corpus": "public_health",
+    "authority_tier": 1,
+    "jurisdiction": "IN",
+    "effective_date": "2022-10-10",
+    "status": "active",
+    "page_number": 2,
+    "section_ref": "Helpline Protocol",
+    "source_url": "https://telemanas.mohfw.gov.in/",
+    "text": "Tele-MANAS National Tele Mental Health Programme (14416 / 1-800-891-4416): 24x7 free, confidential tele-counselling and crisis triage linking directly with District Mental Health Programme (DMHP) and emergency medical referral when imminent danger requires 112 ambulance dispatch.",
+    "sha256": "c280766f968cedbb2c70eef6c73b3eaa4aff756eda1a95f32953ffcdfddf197f"
+  },
+  {
+    "chunk_id": "CIT:UMMEED:p14:sec3",
+    "doc_id": "UMMEED_NCERT",
+    "corpus": "public_health",
+    "authority_tier": 2,
+    "jurisdiction": "IN",
+    "effective_date": "2023-09-01",
+    "status": "active",
+    "page_number": 14,
+    "section_ref": "Sec. 3.4",
+    "source_url": "https://manodarpan.education.gov.in/ummeed",
+    "text": "UMMEED Guidelines (MoE / Manodarpan NCERT): Recognize warning signs including withdrawal, hopelessness, academic drop, sleep disruption, and direct verbalization. In acute crisis in hostel, classroom, or lab: assess immediate danger, stay calm, never leave the student alone, remove lethal means safely, call 112 and medical officer, and notify designated family contact with counsellor coordination.",
+    "sha256": "1dae796e9cbe0fbbedae19e18609c5368bdbc07c2fc5d1c813fc1b778a51784f"
+  },
+  {
+    "chunk_id": "CIT:WHO_LIVELIFE:p31:sec5",
+    "doc_id": "WHO_LIVE_LIFE_2021",
+    "corpus": "public_health",
+    "authority_tier": 2,
+    "jurisdiction": "GLOBAL_WHO",
+    "effective_date": "2021-06-17",
+    "status": "active",
+    "page_number": 31,
+    "section_ref": "Sec. 5.2 Postvention",
+    "source_url": "https://www.who.int/publications/i/item/9789240026629",
+    "text": "WHO LIVE LIFE Implementation Guide (June 2021): Postvention and safe communication require non-sensational, factual messaging avoiding method or location details to prevent suicide contagion. Conduct structured peer and hostel debriefing, individualized return-to-campus reintegration plans, staff sensitization, and annual SOP audits.",
+    "sha256": "14bb7937df276c53790a54fdf636e154eb52d125074f956a8dfc40329db9f5ca"
+  }
+]

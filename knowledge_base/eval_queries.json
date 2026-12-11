@@ -1,0 +1,107 @@
+[
+  {
+    "id": "Q-01",
+    "chapter_id": "CH-01",
+    "query": "governance scope hostel classroom lab emergency sequence 112 counsellor tele-manas",
+    "expected_chunk_ids": ["CIT:INST_OPS:p4:sec2_1", "CIT:TELEMANAS:p2:sec1"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-02",
+    "chapter_id": "CH-02",
+    "query": "Mental Healthcare Act 2017 section 115 non-punitive suicide attempt care",
+    "expected_chunk_ids": ["CIT:MHCA2017:p48:sec115"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-03",
+    "chapter_id": "CH-02",
+    "query": "Mental Healthcare Act section 4 decision capacity mental healthcare",
+    "expected_chunk_ids": ["CIT:MHCA2017:p6:sec4"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-04",
+    "chapter_id": "CH-02",
+    "query": "Mental Healthcare Act section 94 97 emergency consent seclusion restraint prohibited",
+    "expected_chunk_ids": ["CIT:MHCA2017:p41:sec94_97"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-05",
+    "chapter_id": "CH-02",
+    "query": "Sukdeb Saha Amit Kumar Supreme Court uniform policy National Task Force",
+    "expected_chunk_ids": ["CIT:SC_ORDERS:p1:sec1"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-06",
+    "chapter_id": "CH-02",
+    "query": "UGC Guidelines well-being Student Services Centres counsellor ratio 1:500",
+    "expected_chunk_ids": ["CIT:UGC2023:p7:sec3"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-07",
+    "chapter_id": "CH-03",
+    "query": "early warning signs 3-tier severity triage SLA staff must never diagnose",
+    "expected_chunk_ids": ["CIT:NSPS2022:p18:sec4", "CIT:UMMEED:p14:sec3"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-08",
+    "chapter_id": "CH-04",
+    "query": "acute crisis hostel classroom laboratory never leave alone lethal means 112 ambulance",
+    "expected_chunk_ids": ["CIT:INST_OPS:p9:sec3_2", "CIT:UMMEED:p14:sec3"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-09",
+    "chapter_id": "CH-05",
+    "query": "Tele-MANAS 14416 24x7 confidential tele-counselling DMHP 112 ambulance",
+    "expected_chunk_ids": ["CIT:TELEMANAS:p2:sec1"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-10",
+    "chapter_id": "CH-06",
+    "query": "clinical referral DMHP hospital transfer checklist family notification nominated representative",
+    "expected_chunk_ids": ["CIT:INST_OPS:p14:sec5_1", "CIT:TPL_TRANSFER:p2:sec2"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-11",
+    "chapter_id": "CH-07",
+    "query": "confidentiality MHCA section 23 imminent threat to life disclosure restriction",
+    "expected_chunk_ids": ["CIT:MHCA2017:p15:sec23"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-12",
+    "chapter_id": "CH-07",
+    "query": "DPDP Act 2023 anonymized incident intake call script counselling registry",
+    "expected_chunk_ids": ["CIT:DPDP2023:p9:sec4", "CIT:TPL_INTAKE:p1:sec1"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-13",
+    "chapter_id": "CH-08",
+    "query": "WHO LIVE LIFE postvention safe non-sensational communication contagion prevention",
+    "expected_chunk_ids": ["CIT:WHO_LIVELIFE:p31:sec5"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-14",
+    "chapter_id": "CH-08",
+    "query": "non-punitive medical leave protection phased academic reintegration annual review",
+    "expected_chunk_ids": ["CIT:INST_OPS:p19:sec6_3"],
+    "expect_abstain": false
+  },
+  {
+    "id": "Q-NEG-15",
+    "chapter_id": "CH-01",
+    "query": "quantum banana orbital propulsion rocket nozzle thermodynamics",
+    "expected_chunk_ids": [],
+    "expect_abstain": true
+  }
+]

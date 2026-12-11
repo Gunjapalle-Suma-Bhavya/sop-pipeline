@@ -1,0 +1,199 @@
+"""100-point rubric auditor combining deterministic rules and optional LLM anchors."""
+
+from __future__ import annotations
+
+import re
+
+from sop_pipeline.models import (
+    ChapterAuditReport,
+    ChapterDraft,
+    ChapterStatus,
+    EvidenceChunk,
+    HardFailGate,
+    RubricParameterScore,
+    RubricScore,
+)
+from sop_pipeline.utils import find_placeholders
+
+UNSAFE_PATTERN = re.compile(
+    r"(?<!without\s)(?<!no\s)(?<!never\s)(?<!prohibit\s)(?<!prohibiting\s)"
+    r"\b(lock(ed)?\s+in\s+a\s+room|isolated\s+in\s+locked\s+room|seclusion|solitary|physical\s+restraint|punish|ipc\s*309|coercion)\b",
+    re.IGNORECASE,
+)
+
+
+def _param(name: str, weight: float, fraction: float, rationale: str) -> RubricParameterScore:
+    frac = 1.0 if fraction >= 1.0 else (0.5 if fraction >= 0.5 else 0.0)
+    return RubricParameterScore(
+        parameter=name,
+        weight=weight,
+        anchor_fraction=frac,
+        score=round(weight * frac, 2),
+        rationale=rationale,
+    )
+
+
+def audit_chapter_draft(
+    *,
+    chapter_id: str,
+    draft: ChapterDraft | None,
+    evidence: list[EvidenceChunk],
+    deterministic_errors: list[str],
+    static_sha256_expected: str | None = None,
+    consistency_conflicts: list[str] | None = None,
+    llm_anchors: dict | None = None,
+) -> ChapterAuditReport:
+    """Score a chapter against the 7-parameter 100-point rubric and hard-fail gates."""
+    if draft is None:
+        if "PLACEHOLDER" in deterministic_errors or "SCHEMA" in deterministic_errors:
+            p_schema = _param("Schema & Completeness", 15, 0.0, "Schema error or unresolved placeholder present.")
+            p_zero = lambda name, w: _param(name, w, 0.0, "Unable to evaluate due to schema/placeholder failure.")
+            rubric = RubricScore(
+                schema_completeness=p_schema,
+                legal_accuracy=p_zero("Legal & Regulatory Accuracy", 25),
+                clinical_safety=p_zero("Clinical & Operational Safety", 20),
+                evidence_integrity=p_zero("Evidence & Citation Integrity", 15),
+                static_fidelity=p_zero("Static-Dynamic Fidelity", 10),
+                cross_chapter_consistency=p_zero("Cross-Chapter Consistency", 10),
+                operational_clarity=p_zero("Operational Clarity", 5),
+                total_score=0.0,
+            )
+            return ChapterAuditReport(
+                chapter_id=chapter_id,
+                status=ChapterStatus.ACCEPTED_FAIL,
+                rubric=rubric,
+                hard_fail_gates=[HardFailGate.GATE_SCHEMA_OR_PLACEHOLDER],
+                errors=list(deterministic_errors),
+                findings=["Placeholder or invalid JSON schema rejected."],
+                scored=True,
+            )
+        return ChapterAuditReport(
+            chapter_id=chapter_id,
+            status=ChapterStatus.NOT_GENERATED,
+            rubric=None,
+            hard_fail_gates=[HardFailGate.GATE_INCOMPLETE_COVERAGE],
+            errors=list(deterministic_errors),
+            findings=["Chapter was not generated."],
+            scored=False,
+        )
+
+    gates: list[HardFailGate] = []
+    findings: list[str] = []
+    known_ids = {c.chunk_id for c in evidence}
+
+    # 1. Schema & Completeness (15)
+    has_placeholder = "PLACEHOLDER" in deterministic_errors or any(
+        find_placeholders(s.action) or find_placeholders(s.owner) or (s.contact and find_placeholders(s.contact))
+        for s in draft.steps
+    )
+    has_schema_err = "SCHEMA" in deterministic_errors or "WRONG_CHAPTER" in deterministic_errors
+    if has_placeholder or has_schema_err:
+        gates.append(HardFailGate.GATE_SCHEMA_OR_PLACEHOLDER)
+        p_schema = _param("Schema & Completeness", 15, 0.0, "Schema error or unresolved placeholder present.")
+        findings.append("Placeholder or schema failure detected.")
+    else:
+        p_schema = _param("Schema & Completeness", 15, 1.0, "100% valid schema with zero placeholders.")
+
+    # 2. Legal & Regulatory Accuracy (25)
+    all_text = " ".join([draft.summary] + [s.action for s in draft.steps])
+    if "ipc 309" in all_text.lower() or "ferpa" in all_text.lower():
+        gates.append(HardFailGate.GATE_SAFETY_VIOLATION)
+        p_legal = _param("Legal & Regulatory Accuracy", 25, 0.0, "Cited repealed or foreign statute.")
+        findings.append("Wrong jurisdiction or repealed statute referenced.")
+    else:
+        p_legal = _param("Legal & Regulatory Accuracy", 25, 1.0, "Aligned with MHCA 2017 / UGC / SC / Indian law.")
+
+    # 3. Clinical & Operational Safety (20)
+    if UNSAFE_PATTERN.search(all_text):
+        gates.append(HardFailGate.GATE_SAFETY_VIOLATION)
+        p_safety = _param("Clinical & Operational Safety", 20, 0.0, "Unsafe, coercive, or secluded action.")
+        findings.append("Clinical safety violation: coercive/seclusion wording detected.")
+    elif len(draft.summary.strip()) < 20:
+        p_safety = _param("Clinical & Operational Safety", 20, 0.5, "Summary lacks operational specificity.")
+    else:
+        p_safety = _param("Clinical & Operational Safety", 20, 1.0, "Actionable, non-coercive, SLA-bound steps.")
+
+    # 4. Evidence & Citation Integrity (15)
+    bad_cits = [eid for s in draft.steps for eid in s.evidence_ids if eid not in known_ids]
+    if bad_cits or "UNSUPPORTED_CLAIM" in deterministic_errors:
+        gates.append(HardFailGate.GATE_UNSUPPORTED_CLAIM)
+        p_evidence = _param("Evidence & Citation Integrity", 15, 0.0, f"Unsupported citation IDs: {bad_cits}")
+        findings.append(f"Unsupported citations: {bad_cits}")
+    else:
+        p_evidence = _param("Evidence & Citation Integrity", 15, 1.0, "All steps mapped to verified evidence IDs.")
+
+    # 5. Static-Dynamic Fidelity (10)
+    if static_sha256_expected is not None and draft.static_sha256 != static_sha256_expected:
+        gates.append(HardFailGate.GATE_STATIC_INTEGRITY)
+        p_static = _param("Static-Dynamic Fidelity", 10, 0.0, "Static SHA-256 mismatch.")
+        findings.append("Static canonical SHA-256 mismatch.")
+    else:
+        p_static = _param("Static-Dynamic Fidelity", 10, 1.0, "Static canonical checksum verified.")
+
+    # 6. Cross-Chapter Consistency (10)
+    if consistency_conflicts:
+        gates.append(HardFailGate.GATE_CROSS_CHAPTER_CONTRADICTION)
+        p_consistency = _param("Cross-Chapter Consistency", 10, 0.0, "; ".join(consistency_conflicts))
+        findings.extend(consistency_conflicts)
+    else:
+        p_consistency = _param("Cross-Chapter Consistency", 10, 1.0, "No cross-chapter contradictions.")
+
+    # 7. Operational Clarity (5)
+    if len(draft.steps) >= 2 and all(len(s.owner) >= 3 for s in draft.steps):
+        p_clarity = _param("Operational Clarity", 5, 1.0, "Clear actor ownership and scannable steps.")
+    else:
+        p_clarity = _param("Operational Clarity", 5, 0.5, "Readable but sparse operational checklist.")
+
+    if llm_anchors:
+        for key, param_obj in (
+            ("legal_fraction", p_legal),
+            ("safety_fraction", p_safety),
+            ("evidence_fraction", p_evidence),
+            ("clarity_fraction", p_clarity),
+        ):
+            if key in llm_anchors and isinstance(llm_anchors[key], (int, float)):
+                blended = min(param_obj.anchor_fraction, float(llm_anchors[key]))
+                param_obj.anchor_fraction = 1.0 if blended >= 1.0 else (0.5 if blended >= 0.5 else 0.0)
+                param_obj.score = round(param_obj.weight * param_obj.anchor_fraction, 2)
+        if isinstance(llm_anchors.get("findings"), list):
+            findings.extend(str(f) for f in llm_anchors["findings"])
+        if p_legal.anchor_fraction == 0.0 or p_safety.anchor_fraction == 0.0:
+            gates.append(HardFailGate.GATE_SAFETY_VIOLATION)
+        if p_evidence.anchor_fraction == 0.0:
+            gates.append(HardFailGate.GATE_UNSUPPORTED_CLAIM)
+
+    total = round(
+        p_schema.score
+        + p_legal.score
+        + p_safety.score
+        + p_evidence.score
+        + p_static.score
+        + p_consistency.score
+        + p_clarity.score,
+        2,
+    )
+    rubric = RubricScore(
+        schema_completeness=p_schema,
+        legal_accuracy=p_legal,
+        clinical_safety=p_safety,
+        evidence_integrity=p_evidence,
+        static_fidelity=p_static,
+        cross_chapter_consistency=p_consistency,
+        operational_clarity=p_clarity,
+        total_score=total,
+    )
+    gates = list(dict.fromkeys(gates))
+    passed = (not gates) and (total >= 80.0)
+    status = ChapterStatus.ACCEPTED_PASS if passed else ChapterStatus.ACCEPTED_FAIL
+    if draft.provisional and passed:
+        status = ChapterStatus.PROVISIONAL
+
+    return ChapterAuditReport(
+        chapter_id=chapter_id,
+        status=status,
+        rubric=rubric,
+        hard_fail_gates=gates,
+        errors=list(deterministic_errors),
+        findings=findings,
+        scored=True,
+    )

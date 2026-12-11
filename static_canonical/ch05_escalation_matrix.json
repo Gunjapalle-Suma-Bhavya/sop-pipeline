@@ -1,0 +1,51 @@
+{
+  "id": "CH-05",
+  "version": "1.0.0",
+  "effective_date": "2026-01-15",
+  "title": "Campus, Hostel & After-Hours Escalation Matrix (Synthetic)",
+  "source": "Synthetic Engineering College Campus Safety & Hostel Operations Manual v1.0",
+  "page": "p. 11, Sec. 4.2",
+  "contacts": [
+    {
+      "role": "National Emergency Services",
+      "number": "112",
+      "availability": "24x7",
+      "tier": "Tier 3 - Imminent Danger"
+    },
+    {
+      "role": "Tele-MANAS (National Tele Mental Health Helpline)",
+      "number": "14416 / 1-800-891-4416",
+      "availability": "24x7",
+      "tier": "All Tiers - Immediate Guidance"
+    },
+    {
+      "role": "Synthetic 24x7 Campus Wellness Helpline",
+      "number": "+91-000-555-0100",
+      "availability": "24x7",
+      "tier": "Tier 1-3"
+    },
+    {
+      "role": "Synthetic Chief Hostel Warden Duty Desk",
+      "number": "+91-000-555-0101",
+      "availability": "24x7 (Shift A: 08:00-20:00, Shift B: 20:00-08:00)",
+      "tier": "Hostel Escalation"
+    },
+    {
+      "role": "Synthetic Campus Medical Officer & Ambulance Tie-Up",
+      "number": "+91-000-555-0102",
+      "availability": "24x7",
+      "tier": "Tier 3 - Medical Dispatch"
+    },
+    {
+      "role": "Synthetic Campus Counsellor On-Call",
+      "number": "+91-000-555-0103",
+      "availability": "08:30-18:30 (After-hours rotation on call)",
+      "tier": "Tier 1-3 Clinical Triage"
+    }
+  ],
+  "shift_handoff_checklist": [
+    "Verify active high-risk watch roster without sharing clinical details beyond need-to-know",
+    "Confirm 24x7 campus helpline and ambulance driver readiness",
+    "Record handoff timestamp and incoming duty warden acknowledgement"
+  ]
+}

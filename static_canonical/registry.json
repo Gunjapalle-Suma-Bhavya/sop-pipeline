@@ -1,0 +1,23 @@
+{
+  "registry_version": "1.0.0",
+  "files": {
+    "CH-01": {
+      "filename": "ch01_core_sequence.json",
+      "version": "1.0.0",
+      "effective_date": "2026-01-15",
+      "sha256": "418bdb9a1efc598718ddab771538f275c715a1525ef19957f0cc29f3ceb68b90"
+    },
+    "CH-02": {
+      "filename": "ch02_legal_baseline.json",
+      "version": "1.0.0",
+      "effective_date": "2026-01-15",
+      "sha256": "36e5f52987343c8fe45c0a8ea22cad80a4f00d30cc47f63839d122947ed70f3a"
+    },
+    "CH-05": {
+      "filename": "ch05_escalation_matrix.json",
+      "version": "1.0.0",
+      "effective_date": "2026-01-15",
+      "sha256": "ce83f3080bf1980748d284c103c5d53538a999f58166551363ce90327c752d9c"
+    }
+  }
+}

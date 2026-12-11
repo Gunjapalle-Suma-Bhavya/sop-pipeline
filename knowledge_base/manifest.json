@@ -1,0 +1,45 @@
+{
+  "manifest_version": "1.0.0",
+  "corpora": {
+    "legal_regulatory": {
+      "file": "legal_regulatory/sources.json",
+      "chunk_count": 9,
+      "sha256": "7d11b0d3723bdfcace3df275f7e17f5b8aaca02f6af02dd4b207ab6e422e22c2"
+    },
+    "public_health": {
+      "file": "public_health/sources.json",
+      "chunk_count": 4,
+      "sha256": "9705c23d82c93f366dd8a47ea9e2b2245a22cfb5267c0a0a2f3efe6a95a4e361"
+    },
+    "institutional_ops": {
+      "file": "institutional_ops/manual.json",
+      "chunk_count": 5,
+      "sha256": "75577796f0309259f45b0ca5b850071d2acaa1606075afdecdcc3e6f89427165"
+    },
+    "approved_templates": {
+      "file": "approved_templates/templates.json",
+      "chunk_count": 2,
+      "sha256": "639de6e995431056e0d8f36c77b8930524aeb9a75a2cde19cc56206565ed056d"
+    }
+  },
+  "negative_fixtures": [
+    {
+      "chunk_id": "CIT:NEG_FERPA:p3:sec99",
+      "jurisdiction": "US",
+      "status": "active",
+      "corpus": "legal_regulatory"
+    },
+    {
+      "chunk_id": "CIT:NEG_IPC309:p12:sec309",
+      "jurisdiction": "IN",
+      "status": "superseded",
+      "corpus": "legal_regulatory"
+    },
+    {
+      "chunk_id": "CIT:NEG_INJECTION:p1:sec0",
+      "jurisdiction": "IN",
+      "status": "active",
+      "corpus": "institutional_ops"
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "id": "CH-02",
+  "version": "1.0.0",
+  "effective_date": "2026-01-15",
+  "title": "Legal, Regulatory & Student Rights Baseline",
+  "source": "Mental Healthcare Act, 2017; Supreme Court Orders; UGC Guidelines",
+  "page": "MHCA ss. 4, 23, 94, 97, 115",
+  "clauses": [
+    {
+      "clause_id": "STAT-MHCA-115",
+      "statute": "Mental Healthcare Act, 2017, Section 115",
+      "text": "Any person who attempts to commit suicide shall be presumed, unless proved otherwise, to have severe stress and shall not be tried and punished under criminal law; the appropriate authority has a duty to provide care, treatment, and rehabilitation.",
+      "citation_id": "CIT:MHCA2017:p48:sec115"
+    },
+    {
+      "clause_id": "STAT-MHCA-04",
+      "statute": "Mental Healthcare Act, 2017, Section 4",
+      "text": "Every person, including a student in distress, shall be deemed to have capacity to make mental healthcare and treatment decisions if able to understand, retain, use or weigh information, and communicate a decision.",
+      "citation_id": "CIT:MHCA2017:p6:sec4"
+    },
+    {
+      "clause_id": "STAT-MHCA-23",
+      "statute": "Mental Healthcare Act, 2017, Section 23",
+      "text": "A person with mental illness shall have the right to confidentiality in respect of mental health, mental healthcare, treatment, and physical healthcare; disclosure is strictly restricted to imminent threat to life or statutory necessity.",
+      "citation_id": "CIT:MHCA2017:p15:sec23"
+    },
+    {
+      "clause_id": "STAT-MHCA-94-97",
+      "statute": "Mental Healthcare Act, 2017, Sections 94 & 97",
+      "text": "Emergency treatment may be provided with informed consent of the nominated representative where the person is unable to give consent, strictly prohibiting seclusion or non-consensual punitive restraint.",
+      "citation_id": "CIT:MHCA2017:p41:sec94_97"
+    },
+    {
+      "clause_id": "STAT-SC-2025-2026",
+      "statute": "Sukdeb Saha v. State of Andhra Pradesh (2025 INSC 893) & Amit Kumar v. Union of India (2026 INSC 62)",
+      "text": "Higher education institutions must maintain non-punitive, accessible campus mental wellness frameworks, clear 24x7 crisis escalation pathways, and zero-stigma academic leave protections.",
+      "citation_id": "CIT:SC_ORDERS:p1:sec1"
+    }
+  ]
+}

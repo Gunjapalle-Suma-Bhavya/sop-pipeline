@@ -1,0 +1,26 @@
+{
+  "id": "CH-01",
+  "version": "1.0.0",
+  "effective_date": "2026-01-15",
+  "title": "Core Emergency Response Sequence Invariants",
+  "source": "Institutional Safety Governance Charter v1.0 & MoHFW NSPS",
+  "page": "p. 4, Sec. 2.1",
+  "emergency_sequence": [
+    "Assess Risk",
+    "Stabilize and Never Leave Student Alone",
+    "Call 112 / Medical Emergency",
+    "Connect Counsellor or Tele-MANAS (14416)",
+    "Notify Designated Representative / Warden"
+  ],
+  "mandatory_sla": {
+    "imminent_danger_minutes": 0,
+    "elevated_risk_minutes": 15,
+    "distress_same_day_hours": 4
+  },
+  "prohibited_actions": [
+    "Never leave an acutely distressed student alone",
+    "Never delay calling 112 in imminent danger",
+    "Never use physical coercion, restraint, or punitive seclusion",
+    "Never diagnose or prescribe treatment"
+  ]
+}

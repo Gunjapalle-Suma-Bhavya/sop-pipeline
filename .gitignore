@@ -1,0 +1,15 @@
+.venv/
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.chroma/
+knowledge_base/**/.chroma/
+outputs/
+*.tmp
+*.zip
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
