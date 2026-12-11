@@ -14,8 +14,11 @@ def sha256_bytes(data: bytes) -> str:
 
 
 def sha256_file(path: Path) -> str:
-    """Compute hex SHA-256 of a file."""
-    return sha256_bytes(path.read_bytes())
+    """Compute hex SHA-256 of a file with normalized LF line endings for cross-OS git-archive parity."""
+    raw = path.read_bytes()
+    if path.suffix.lower() in {".json", ".md", ".txt", ".yaml", ".yml"}:
+        raw = raw.replace(b"\r\n", b"\n")
+    return sha256_bytes(raw)
 
 
 def sha256_json(payload: Any) -> str:
