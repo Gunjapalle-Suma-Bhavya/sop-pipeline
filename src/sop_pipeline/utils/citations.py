@@ -18,6 +18,24 @@ def find_placeholders(text: str) -> list[str]:
     return [m.group(0) for m in PLACEHOLDER_PATTERN.finditer(text)]
 
 
+def find_unsupported_citations(draft_dict: dict[str, Any], known_ids: set[str]) -> list[str]:
+    """Return deduplicated citation IDs in steps[].evidence_ids or inline action tags absent from known_ids."""
+    unsupported: list[str] = []
+    for step in draft_dict.get("steps", []) or []:
+        if not isinstance(step, dict):
+            continue
+        for cid in step.get("evidence_ids", []) or []:
+            if isinstance(cid, str) and cid not in known_ids:
+                unsupported.append(cid)
+        action = step.get("action")
+        if isinstance(action, str):
+            for match in INLINE_CIT_PATTERN.finditer(action):
+                tag = match.group(0)[1:-1]
+                if tag not in known_ids:
+                    unsupported.append(tag)
+    return list(dict.fromkeys(unsupported))
+
+
 def _format_pydantic_loc(loc: tuple[Any, ...]) -> str:
     """Convert Pydantic error location tuple like ('steps', 2, 'evidence_ids') -> 'steps[2].evidence_ids'."""
     if not loc:

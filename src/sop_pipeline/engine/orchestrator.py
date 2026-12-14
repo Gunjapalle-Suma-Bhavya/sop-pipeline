@@ -42,6 +42,7 @@ from sop_pipeline.rag import (
 from sop_pipeline.utils import (
     EventLogger,
     compute_input_fingerprint,
+    find_unsupported_citations,
     generate_playbook_latex_and_pdf,
     sha256_file,
     sha256_json,
@@ -387,7 +388,7 @@ def build_chapter_graph(
                     evidence=state["evidence"],
                     static_payload=state.get("static_payload"),
                     upstream_context=state.get("upstream_context"),
-                    attempt=prov_tries,
+                    attempt=(prov_tries + regen_count) if is_regen else prov_tries,
                 )
                 attempts.append(
                     AttemptRecord(
@@ -469,6 +470,16 @@ def build_chapter_graph(
                 "Schema validation failed on failing_fields: ensure every step has a non-empty evidence_ids list "
                 "with >= 1 verbatim CIT:... ID from allowed_evidence_ids, owner >= 2 chars, action >= 5 chars, and id == chapter_id."
             )
+        if current_dict is not None:
+            known_ids = {c.chunk_id for c in state.get("evidence", [])} | set(static_hashes.keys())
+            invalid_cits = find_unsupported_citations(current_dict, known_ids)
+            if invalid_cits:
+                allowed_list = [c.chunk_id for c in state.get("evidence", [])]
+                repair_errors.append(
+                    f"Unsupported citation IDs MUST BE REMOVED: {invalid_cits}. "
+                    "Delete EVERY unsupported ID from steps[].evidence_ids and from action text, and replace strictly "
+                    f"with verbatim IDs from allowed_evidence_ids: {allowed_list}."
+                )
 
         failing_fields = list(state.get("failing_fields", []))
         whole_doc_or_steps_failed = (

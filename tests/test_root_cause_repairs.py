@@ -155,6 +155,116 @@ def test_repair_recovers_empty_evidence_ids_without_locking_failing_steps(isolat
     assert code == 0
 
 
+def test_repair_names_unsupported_citation_ids_and_replaces_them(isolated_env: SOPConfig) -> None:
+    """Attempt 1 emitting BYOD/other-chapter IDs outside allowed_evidence_ids is flagged and replaced cleanly."""
+    draft_calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal draft_calls
+        body = json.loads(request.content.decode("utf-8"))
+        user_msg = json.loads(body["messages"][1]["content"])
+        if "draft" in user_msg:
+            return _perfect_audit_response()
+
+        draft_calls += 1
+        allowed = user_msg.get("allowed_evidence_ids", [])
+        if draft_calls == 1:
+            steps = [
+                _step(1, ["CIT:BYOD_SYNTHETIC_COLLEGE_HOSTEL:p2:c1", allowed[0]]),
+                _step(2, ["CIT:BYOD_OTHER_COLLEGE:p9:c1"], action="Connect student with Tele-MANAS (14416) and notify warden."),
+            ]
+        else:
+            errors_text = " ".join(user_msg.get("errors", []))
+            assert "CIT:BYOD_SYNTHETIC_COLLEGE_HOSTEL:p2:c1" in errors_text
+            assert "CIT:BYOD_OTHER_COLLEGE:p9:c1" in errors_text
+            assert "REMOVE" in user_msg.get("task", "")
+            assert "steps[0].evidence_ids" in user_msg.get("failing_fields", [])
+            assert "steps[1].evidence_ids" in user_msg.get("failing_fields", [])
+            steps = [
+                _step(1, [allowed[0]]),
+                _step(2, [allowed[1 % len(allowed)]], action="Connect student with Tele-MANAS (14416) and notify warden."),
+            ]
+        payload = {
+            "id": "CH-01",
+            "title": "Governance",
+            "summary": "Valid OpenAI-compatible SOP chapter summary aligned with MHCA 2017.",
+            "steps": steps,
+            "prohibited_actions": [],
+            "static_sha256": None,
+            "provisional": False,
+        }
+        return httpx.Response(
+            200,
+            json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(payload)}}]},
+        )
+
+    provider = OpenAICompatibleProvider(
+        model="repair-unsupported-cit-test",
+        api_key="sk-test",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    runner = SOPPipelineRunner(isolated_env, provider=provider)
+    manifest, code = runner.execute(mode="run", specs=[CHAPTER_SPECS[0]])
+    cp = manifest.chapters["CH-01"]
+    assert cp.status == ChapterStatus.ACCEPTED_PASS
+    assert len(cp.attempts) == 2
+    assert code == 0
+
+
+def test_full_regen_passes_retry_note_and_nonzero_temperature(isolated_env: SOPConfig) -> None:
+    """When targeted repairs are exhausted, full_regen invokes complete() with attempt > 1 and retry_note."""
+    isolated_env.max_repair_retries = 1
+    isolated_env.max_full_regens = 1
+    calls: list[tuple[float, dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        user_msg = json.loads(body["messages"][1]["content"])
+        if "draft" in user_msg:
+            return _perfect_audit_response()
+
+        calls.append((float(body.get("temperature", 0.0)), user_msg))
+        allowed = user_msg.get("allowed_evidence_ids", [])
+        # Calls 1 (initial) and 2 (targeted_repair) fail; call 3 (full_regen) succeeds
+        if len(calls) < 3:
+            steps = [
+                _step(1, ["CIT:BYOD_SYNTHETIC_COLLEGE_HOSTEL:p2:c1"]),
+                _step(2, [allowed[0]], action="Connect student with Tele-MANAS (14416) and notify warden."),
+            ]
+        else:
+            assert float(body.get("temperature", 0.0)) > 0.0
+            assert "retry_note" in user_msg
+            steps = [
+                _step(1, [allowed[0]]),
+                _step(2, [allowed[1 % len(allowed)]], action="Connect student with Tele-MANAS (14416) and notify warden."),
+            ]
+        payload = {
+            "id": "CH-01",
+            "title": "Governance",
+            "summary": "Valid OpenAI-compatible SOP chapter summary aligned with MHCA 2017.",
+            "steps": steps,
+            "prohibited_actions": [],
+            "static_sha256": None,
+            "provisional": False,
+        }
+        return httpx.Response(
+            200,
+            json={"choices": [{"finish_reason": "stop", "message": {"content": json.dumps(payload)}}]},
+        )
+
+    provider = OpenAICompatibleProvider(
+        model="full-regen-retry-test",
+        api_key="sk-test",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    runner = SOPPipelineRunner(isolated_env, provider=provider)
+    manifest, code = runner.execute(mode="run", specs=[CHAPTER_SPECS[0]])
+    cp = manifest.chapters["CH-01"]
+    assert cp.status == ChapterStatus.ACCEPTED_PASS
+    assert [a.kind for a in cp.attempts] == ["initial", "targeted_repair", "full_regen"]
+    assert code == 0
+
+
 def test_repair_does_not_lock_steps_when_failing_fields_is_root(isolated_env: SOPConfig) -> None:
     """When failing_fields contains '$', repair_node skips passing_hashes locking so LLM edits persist."""
     draft_calls = 0
