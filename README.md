@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Mental Wellness Crisis Response SOP Pipeline
 
 An automated, safety-checked Standard Operating Procedure (SOP) drafting and auditing pipeline for Indian engineering college mental wellness crisis response. Rather than relying on an unconstrained chatbot, the system combines **verified static legal/emergency registries**, **local hybrid RAG** over authoritative Indian and WHO guidelines, **strict Pydantic contracts**, **automated rubric auditing**, **cross-chapter consistency checks**, and **hard-fail publication gates** before human counsellor sign-off.
@@ -109,3 +110,7 @@ See [Operator Manual](docs/operator.md) for exit codes (`0, 2, 3, 4, 5`), scorec
 3. **Local Index Scale & Injection Defense**: Local BM25 + dense RRF is intentionally scoped to curated institutional/statutory corpora (tens to thousands of chunks), not web-scale indexing. Regex/delimiter injection defense lowers—but cannot mathematically eliminate—prompt-injection risk, which is why deterministic schema/citation validators and human approval remain mandatory.
 4. **Live Provider Dependency**: Live drafting/auditing relies on your OpenAI-compatible API endpoint (`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `SOP_MODEL`) subject to network availability, credit balance, and rate limits.
 5. **No Clinical Autonomy**: Outputs remain unapproved drafts until a qualified campus counsellor or designated officer signs off after the automated publish gate passes.
+=======
+# sop-pipeline
+Mental Wellness Crisis Response SOP Pipeline
+>>>>>>> cc53b4ff4f4ab3b90759ae465cb6976211d90278
