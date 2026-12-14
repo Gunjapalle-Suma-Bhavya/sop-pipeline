@@ -103,16 +103,14 @@ export function LandingHomePage({
             </div>
 
             <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl lg:text-5xl">
-              Campus crisis response playbooks,{" "}
+              Campus crisis playbooks,{" "}
               <span className="bg-gradient-to-r from-blue-600 to-teal-500 bg-clip-text text-transparent">
-                verified before release.
+                made simple.
               </span>
             </h1>
 
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:mt-5 sm:text-lg">
-              Turn national mental health laws and your college&apos;s hostel &amp; clinic procedures
-              into an 8-chapter emergency playbook—audited automatically for citations, statutory
-              accuracy, and non-coercive safety before counsellor sign-off.
+              Turn your college hostel rules and national helplines into a clear, printable PDF crisis guide.
             </p>
 
             <div className="mt-7 flex flex-col gap-3 sm:mt-8 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
@@ -236,7 +234,7 @@ export function LandingHomePage({
         <div className="max-w-2xl">
           <div className="text-xs font-bold tracking-wider text-blue-600 uppercase">Workflow</div>
           <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            From hostel policy docs to a counsellor-approved handbook in three steps
+            How it works in three steps
           </h2>
         </div>
 
@@ -284,7 +282,7 @@ export function LandingHomePage({
           <div className="max-w-2xl">
             <div className="text-xs font-bold tracking-wider text-teal-600 uppercase">Safeguards</div>
             <h2 className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              Engineered to never hallucinate emergency numbers or legal rights
+              Built for safe, accurate campus responses
             </h2>
           </div>
 

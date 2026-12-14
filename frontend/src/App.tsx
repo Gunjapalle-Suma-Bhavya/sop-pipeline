@@ -151,6 +151,16 @@ export default function App() {
     setScreen("home");
   };
 
+  const handleDeleteRun = async (runId: string) => {
+    await api.deleteRun(runId);
+    if (selectedRunId === runId) {
+      setSelectedRunId(null);
+      setRunDetail(null);
+      setActiveTab("scorecard");
+    }
+    await refreshGlobals();
+  };
+
   const handleNewPlaybook = () => {
     setSelectedRunId(null);
     setActiveTab("scorecard");
@@ -218,6 +228,7 @@ export default function App() {
           setReaderChapterId(undefined);
           setLiveJob(null);
         }}
+        onDeleteRun={handleDeleteRun}
         onNewPlaybook={handleNewPlaybook}
         onGoHome={() => setScreen("home")}
         onOpenLogin={() => setScreen("login")}

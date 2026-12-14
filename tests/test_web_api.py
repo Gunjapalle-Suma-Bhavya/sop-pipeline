@@ -214,3 +214,25 @@ def test_web_api_signup_login_session_and_logout(isolated_env: SOPConfig, tmp_pa
     assert ok_login.status_code == 200
     assert ok_login.json()["user"]["role"] == "Campus Counsellor"
 
+
+def test_web_api_delete_playbook_removes_artifacts(isolated_env: SOPConfig, tmp_path: Path) -> None:
+    client = _make_client(isolated_env, tmp_path)
+    cfg = SOPConfig(
+        provider="mock",
+        output_dir=isolated_env.output_dir,
+        run_id="to_delete_run",
+        knowledge_base_dir=isolated_env.knowledge_base_dir,
+        static_dir=isolated_env.static_dir,
+    )
+    SOPPipelineRunner(cfg).execute(mode="run")
+    assert any(r["run_id"] == "to_delete_run" for r in client.get("/api/runs").json()["runs"])
+
+    del_res = client.delete("/api/runs/to_delete_run")
+    assert del_res.status_code == 200
+    assert del_res.json() == {"deleted": True, "run_id": "to_delete_run"}
+    assert not cfg.run_dir.exists()
+    assert not any(r["run_id"] == "to_delete_run" for r in client.get("/api/runs").json()["runs"])
+
+    # Repeat delete returns 404
+    assert client.delete("/api/runs/to_delete_run").status_code == 404
+

@@ -53,11 +53,12 @@ def test_pipeline_run_produces_latex_and_readable_pdf(isolated_env: SOPConfig) -
 
     doc = pymupdf.open(str(pdf_path))
     try:
-        assert len(doc) >= 2
+        assert len(doc) >= 20
         full_text = "\n".join(page.get_text() for page in doc)
         assert "Campus Mental Wellness Crisis Response Playbook" in full_text
         assert "CH-01" in full_text
         assert "14416" in full_text
+        assert "Appendix C: Anonymized Incident Intake Worksheet" in full_text
     finally:
         doc.close()
 

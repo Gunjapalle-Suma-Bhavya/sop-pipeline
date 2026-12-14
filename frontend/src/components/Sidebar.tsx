@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Check,
   ChevronDown,
   ChevronRight,
   Home,
@@ -9,6 +10,7 @@ import {
   Plus,
   Search,
   ShieldCheck,
+  Trash2,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -21,6 +23,7 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onSelectRun: (runId: string) => void;
+  onDeleteRun: (runId: string) => Promise<void>;
   onNewPlaybook: () => void;
   onGoHome: () => void;
   onOpenLogin: () => void;
@@ -52,6 +55,7 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   onSelectRun,
+  onDeleteRun,
   onNewPlaybook,
   onGoHome,
   onOpenLogin,
@@ -59,6 +63,8 @@ export function Sidebar({
 }: SidebarProps) {
   const [query, setQuery] = useState("");
   const [showExamples, setShowExamples] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const filtered = runs.filter(
     (r) =>
@@ -78,8 +84,108 @@ export function Sidebar({
     : "G";
 
   const handleSelect = (id: string) => {
+    setConfirmDeleteId(null);
     onSelectRun(id);
     onCloseMobile();
+  };
+
+  const handleDeleteConfirm = async (id: string) => {
+    setDeletingId(id);
+    try {
+      await onDeleteRun(id);
+      setConfirmDeleteId(null);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const renderRunRow = (run: RunSummary, compact = false) => {
+    const active = run.run_id === selectedRunId;
+    const isConfirming = confirmDeleteId === run.run_id;
+    const isDeleting = deletingId === run.run_id;
+
+    return (
+      <div
+        key={run.run_id}
+        className={`group flex items-center justify-between gap-1.5 rounded-lg px-2 transition ${
+          compact ? "py-1.5" : "py-2"
+        } ${
+          active
+            ? "bg-blue-600/20 text-white ring-1 ring-blue-500/50"
+            : compact
+            ? "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
+            : "text-slate-300 hover:bg-slate-900 hover:text-white"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => handleSelect(run.run_id)}
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+        >
+          <StatusDot status={run.overall_status} approved={Boolean(run.human_approved_by)} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-semibold">{run.display_name}</div>
+            {!compact && (
+              <div className="truncate text-[10px] text-slate-400">
+                {run.passed_count}/{run.total_count} chapters · {run.provider}
+              </div>
+            )}
+          </div>
+        </button>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {!compact && run.usage_inr !== null && run.usage_inr > 0 && !isConfirming && (
+            <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
+              ₹{run.usage_inr.toFixed(2)}
+            </span>
+          )}
+
+          {isConfirming ? (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleDeleteConfirm(run.run_id);
+                }}
+                className="rounded bg-rose-600 px-1.5 py-1 text-[10px] font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
+                title={`Confirm delete ${run.display_name}`}
+                aria-label={`Confirm delete ${run.run_id}`}
+              >
+                <Check className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setConfirmDeleteId(null);
+                }}
+                className="rounded bg-slate-800 px-1.5 py-1 text-[10px] font-semibold text-slate-300 hover:bg-slate-700"
+                title="Cancel delete"
+                aria-label={`Cancel delete ${run.run_id}`}
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setConfirmDeleteId(run.run_id);
+              }}
+              className="rounded p-1 text-slate-500 transition hover:bg-slate-800 hover:text-rose-400"
+              title={`Delete ${run.display_name}`}
+              aria-label={`Delete playbook ${run.run_id}`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -190,38 +296,7 @@ export function Sidebar({
               No custom playbooks yet. Create one to begin.
             </div>
           ) : (
-            <div className="space-y-1">
-              {userRuns.map((run) => {
-                const active = run.run_id === selectedRunId;
-                return (
-                  <button
-                    key={run.run_id}
-                    type="button"
-                    onClick={() => handleSelect(run.run_id)}
-                    className={`group flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left transition ${
-                      active
-                        ? "bg-blue-600/20 text-white ring-1 ring-blue-500/50"
-                        : "text-slate-300 hover:bg-slate-900 hover:text-white"
-                    }`}
-                  >
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <StatusDot status={run.overall_status} approved={Boolean(run.human_approved_by)} />
-                      <div className="min-w-0">
-                        <div className="truncate text-xs font-semibold">{run.display_name}</div>
-                        <div className="truncate text-[10px] text-slate-400">
-                          {run.passed_count}/{run.total_count} chapters · {run.provider}
-                        </div>
-                      </div>
-                    </div>
-                    {run.usage_inr !== null && run.usage_inr > 0 && (
-                      <span className="shrink-0 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">
-                        ₹{run.usage_inr.toFixed(2)}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+            <div className="space-y-1">{userRuns.map((run) => renderRunRow(run, false))}</div>
           )}
 
           {exampleRuns.length > 0 && (
@@ -239,24 +314,7 @@ export function Sidebar({
               </button>
               {showExamples && (
                 <div className="mt-1 space-y-1">
-                  {exampleRuns.map((run) => {
-                    const active = run.run_id === selectedRunId;
-                    return (
-                      <button
-                        key={run.run_id}
-                        type="button"
-                        onClick={() => handleSelect(run.run_id)}
-                        className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
-                          active
-                            ? "bg-blue-600/20 text-white ring-1 ring-blue-500/50"
-                            : "text-slate-400 hover:bg-slate-900 hover:text-slate-200"
-                        }`}
-                      >
-                        <StatusDot status={run.overall_status} approved={Boolean(run.human_approved_by)} />
-                        <span className="truncate">{run.display_name}</span>
-                      </button>
-                    );
-                  })}
+                  {exampleRuns.map((run) => renderRunRow(run, true))}
                 </div>
               )}
             </div>

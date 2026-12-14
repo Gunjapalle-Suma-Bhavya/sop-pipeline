@@ -50,6 +50,10 @@ export const api = {
   getMeta: () => fetchJson<MetaResponse>("/api/meta"),
   getUsage: () => fetchJson<UsageResponse>("/api/usage"),
   listRuns: () => fetchJson<{ runs: RunSummary[] }>("/api/runs"),
+  deleteRun: (runId: string) =>
+    fetchJson<{ deleted: boolean; run_id: string }>(`/api/runs/${encodeURIComponent(runId)}`, {
+      method: "DELETE",
+    }),
   getRun: (runId: string) => fetchJson<RunDetail>(`/api/runs/${encodeURIComponent(runId)}`),
   getCitations: (runId: string) =>
     fetchJson<{ run_id: string; citations: Record<string, EvidenceChunk> }>(

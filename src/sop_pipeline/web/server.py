@@ -12,6 +12,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+import shutil
 from typing import Any
 
 from dotenv import load_dotenv
@@ -487,6 +488,22 @@ def create_app(
         rate = _usd_to_inr_rate()
         runs = [_run_summary(name, rate) for name in _list_run_names(out_base)]
         return {"runs": runs}
+
+    @fastapi_app.delete("/api/runs/{run_id}")
+    def delete_run(run_id: str) -> dict[str, Any]:
+        safe_id = _validate_run_name(run_id)
+        with jobs_lock:
+            active_job = any(
+                j.run_id == safe_id and j.status == "running"
+                for j in jobs.values()
+            )
+        if active_job:
+            raise HTTPException(status_code=409, detail="Cannot delete a playbook while a run is in progress.")
+        rdir = out_base / safe_id
+        if not rdir.exists():
+            raise HTTPException(status_code=404, detail=f"Playbook '{safe_id}' not found.")
+        shutil.rmtree(rdir)
+        return {"deleted": True, "run_id": safe_id}
 
     @fastapi_app.get("/api/runs/{run_id}")
     def get_run_detail(run_id: str) -> dict[str, Any]:

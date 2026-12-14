@@ -96,11 +96,10 @@ export function LauncherView({
               Campus Crisis Governance
             </span>
             <h1 className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl md:text-3xl">
-              Safer Campus Crisis Playbooks, Verified Before Release.
+              Build Your Campus Playbook
             </h1>
             <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
-              Blend Indian statutory mandates (MHCA 2017, SC orders, Tele-MANAS 14416) with your college
-              hostel and clinic rules into an audited, printable LaTeX PDF handbook.
+              Turn your college rules and helplines into a printable PDF crisis guide.
             </p>
           </div>
           {sampleRun && (
