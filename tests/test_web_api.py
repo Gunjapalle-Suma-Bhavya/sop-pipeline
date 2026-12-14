@@ -22,6 +22,7 @@ def _make_client(isolated_env: SOPConfig, tmp_path: Path) -> TestClient:
         inputs_dir=tmp_path / "inputs",
         kb_dir=isolated_env.knowledge_base_dir,
         static_dir=isolated_env.static_dir,
+        auth_db_path=tmp_path / "auth_test.db",
     )
     return TestClient(app)
 
@@ -152,3 +153,64 @@ def test_web_api_signoff_gate_enforced_and_invalid_run_rejected(
     assert res_ok.status_code == 200
     assert res_ok.json()["human_approved_by"] == "Dr. A. Rao (Chief Counsellor)"
     assert json.loads((ok_cfg.run_dir / "human_signoff.json").read_text(encoding="utf-8"))["decision"] == "APPROVED"
+
+
+def test_web_api_signup_login_session_and_logout(isolated_env: SOPConfig, tmp_path: Path) -> None:
+    client = _make_client(isolated_env, tmp_path)
+
+    me_initial = client.get("/api/auth/me").json()
+    assert me_initial == {"authenticated": False, "user": None}
+
+    # Sign up new user -> sets session cookie cleanly
+    signup_res = client.post(
+        "/api/auth/signup",
+        json={
+            "full_name": "Dr. Meera Nair",
+            "email": "meera@campus.edu",
+            "institution": "RGUKT Nuzvid",
+            "role": "Campus Counsellor",
+            "password": "SafePassword123!",
+        },
+    )
+    assert signup_res.status_code == 200
+    assert signup_res.json()["authenticated"] is True
+    assert signup_res.json()["user"]["email"] == "meera@campus.edu"
+
+    # Duplicate email rejected (409)
+    dup_res = client.post(
+        "/api/auth/signup",
+        json={
+            "full_name": "Duplicate",
+            "email": "MEERA@campus.edu",
+            "institution": "RGUKT",
+            "role": "Warden",
+            "password": "SafePassword123!",
+        },
+    )
+    assert dup_res.status_code == 409
+
+    # Session persists via cookie
+    me_logged_in = client.get("/api/auth/me").json()
+    assert me_logged_in["authenticated"] is True
+    assert me_logged_in["user"]["full_name"] == "Dr. Meera Nair"
+
+    # Logout clears session
+    out_res = client.post("/api/auth/logout")
+    assert out_res.status_code == 200
+    assert client.get("/api/auth/me").json() == {"authenticated": False, "user": None}
+
+    # Wrong password returns 401
+    bad_login = client.post(
+        "/api/auth/login",
+        json={"email": "meera@campus.edu", "password": "WrongPassword"},
+    )
+    assert bad_login.status_code == 401
+
+    # Valid login succeeds
+    ok_login = client.post(
+        "/api/auth/login",
+        json={"email": "meera@campus.edu", "password": "SafePassword123!"},
+    )
+    assert ok_login.status_code == 200
+    assert ok_login.json()["user"]["role"] == "Campus Counsellor"
+

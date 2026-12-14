@@ -133,6 +133,20 @@ export interface SignoffRecord {
   recorded_at: string;
 }
 
+export interface AuthUser {
+  id: number;
+  full_name: string;
+  email: string;
+  institution: string;
+  role: string;
+  created_at: string;
+}
+
+export interface AuthResponse {
+  authenticated: boolean;
+  user: AuthUser | null;
+}
+
 export interface RunDetail {
   run_id: string;
   display_name: string;

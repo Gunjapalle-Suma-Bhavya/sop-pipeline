@@ -1,7 +1,15 @@
-import type { EvidenceChunk, MetaResponse, RunDetail, RunSummary, SignoffRecord, UsageResponse } from "./types";
+import type {
+  AuthResponse,
+  EvidenceChunk,
+  MetaResponse,
+  RunDetail,
+  RunSummary,
+  SignoffRecord,
+  UsageResponse,
+} from "./types";
 
 async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await fetch(url, { credentials: "include", ...init });
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
     try {
@@ -16,6 +24,29 @@ async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  getMe: () => fetchJson<AuthResponse>("/api/auth/me"),
+  signup: (payload: {
+    full_name: string;
+    email: string;
+    institution: string;
+    role: string;
+    password: string;
+  }) =>
+    fetchJson<AuthResponse>("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  login: (payload: { email: string; password: string }) =>
+    fetchJson<AuthResponse>("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  logout: () =>
+    fetchJson<{ authenticated: boolean }>("/api/auth/logout", {
+      method: "POST",
+    }),
   getMeta: () => fetchJson<MetaResponse>("/api/meta"),
   getUsage: () => fetchJson<UsageResponse>("/api/usage"),
   listRuns: () => fetchJson<{ runs: RunSummary[] }>("/api/runs"),

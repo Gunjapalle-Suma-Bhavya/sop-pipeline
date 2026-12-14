@@ -12,14 +12,17 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { AuditTraceTab } from "./components/AuditTraceTab";
+import { AuthView } from "./components/AuthView";
+import { LandingHomePage } from "./components/LandingHomePage";
 import { LauncherView } from "./components/LauncherView";
 import { ReaderTab } from "./components/ReaderTab";
 import { ScorecardTab } from "./components/ScorecardTab";
 import { Sidebar } from "./components/Sidebar";
 import { SignoffTab } from "./components/SignoffTab";
-import type { MetaResponse, RunDetail, RunEvent, RunSummary, UsageResponse } from "./types";
+import type { AuthUser, MetaResponse, RunDetail, RunEvent, RunSummary, UsageResponse } from "./types";
 
 type ActiveTab = "scorecard" | "reader" | "audit" | "signoff";
+type ScreenView = "home" | "login" | "signup" | "workspace";
 
 interface LiveJobState {
   jobId: string;
@@ -31,6 +34,9 @@ interface LiveJobState {
 }
 
 export default function App() {
+  const [screen, setScreen] = useState<ScreenView>("home");
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -59,7 +65,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    refreshGlobals().catch(console.error);
+    Promise.all([api.getMe().catch(() => ({ authenticated: false, user: null })), refreshGlobals()])
+      .then(([me]) => {
+        if (me.authenticated && me.user) {
+          setUser(me.user);
+          setScreen("workspace");
+        }
+      })
+      .finally(() => setAuthReady(true));
   }, [refreshGlobals]);
 
   useEffect(() => {
@@ -129,6 +142,13 @@ export default function App() {
     };
   };
 
+  const handleLogout = async () => {
+    await api.logout().catch(() => undefined);
+    setUser(null);
+    setSelectedRunId(null);
+    setScreen("home");
+  };
+
   const handleNewPlaybook = () => {
     setSelectedRunId(null);
     setActiveTab("scorecard");
@@ -142,6 +162,42 @@ export default function App() {
     return `campus_playbook_${idx}`;
   })();
 
+  if (!authReady) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-blue-600" />
+        Loading AegisCampus…
+      </div>
+    );
+  }
+
+  if (screen === "home") {
+    return (
+      <LandingHomePage
+        user={user}
+        savedCount={runs.length}
+        usage={usage}
+        onOpenLogin={() => setScreen("login")}
+        onOpenSignup={() => setScreen("signup")}
+        onEnterWorkspace={() => setScreen("workspace")}
+      />
+    );
+  }
+
+  if (screen === "login" || screen === "signup") {
+    return (
+      <AuthView
+        key={screen}
+        initialMode={screen}
+        onBackHome={() => setScreen("home")}
+        onSuccess={(authenticatedUser) => {
+          setUser(authenticatedUser);
+          setScreen("workspace");
+        }}
+      />
+    );
+  }
+
   const isBusy = Boolean(liveJob && !liveJob.error);
   const activeOverall = runDetail?.manifest?.overall_status;
   const approvedBy = runDetail?.manifest?.human_approved_by;
@@ -151,6 +207,7 @@ export default function App() {
       <Sidebar
         runs={runs}
         selectedRunId={selectedRunId}
+        user={user}
         onSelectRun={(id) => {
           setSelectedRunId(id);
           setActiveTab("scorecard");
@@ -158,6 +215,9 @@ export default function App() {
           setLiveJob(null);
         }}
         onNewPlaybook={handleNewPlaybook}
+        onGoHome={() => setScreen("home")}
+        onOpenLogin={() => setScreen("login")}
+        onLogout={handleLogout}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -322,7 +382,7 @@ export default function App() {
             </div>
           ) : runDetail ? (
             <div className="mx-auto max-w-6xl space-y-5">
-              {/* Clean 4-Tab Bar (Only shown inside an active playbook) */}
+              {/* Clean 4-Tab Bar */}
               <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
                 {[
                   { id: "scorecard", label: "Safety Scorecard", icon: ShieldCheck },
@@ -374,6 +434,7 @@ export default function App() {
               {activeTab === "signoff" && (
                 <SignoffTab
                   run={runDetail}
+                  user={user}
                   onSignoffSaved={async () => {
                     await refreshGlobals();
                     await loadRunDetail(runDetail.run_id);

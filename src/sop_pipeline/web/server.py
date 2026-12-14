@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import Cookie, FastAPI, File, Form, Header, HTTPException, Query, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -26,8 +26,10 @@ from sop_pipeline.engine import SOPPipelineRunner
 from sop_pipeline.models import CHAPTER_SPECS, ChapterStatus, EvidenceChunk
 from sop_pipeline.rag import ALLOWED_BYOD_EXTENSIONS, BYODValidationError, ingest_college_docs_dir, load_corpus_chunks
 from sop_pipeline.utils import EventLogger, generate_playbook_latex_and_pdf, write_json_atomic
+from .auth import AuthConflictError, AuthInvalidError, LocalAuthStore
 
 RUN_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 STATIC_CHAPTER_IDS = {"CH-01", "CH-02", "CH-05"}
 
 MOCK_SCENARIO_META: list[dict[str, str]] = [
@@ -68,6 +70,19 @@ class SignoffRequest(BaseModel):
     decision: str = Field(pattern="^(APPROVED|CHANGES_REQUESTED)$")
     notes: str = ""
     checklist_confirmed: bool = False
+
+
+class SignupRequest(BaseModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    email: str = Field(min_length=5, max_length=160)
+    institution: str = Field(default="", max_length=160)
+    role: str = Field(default="Campus Counsellor", max_length=80)
+    password: str = Field(min_length=8, max_length=128)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=160)
+    password: str = Field(min_length=1, max_length=128)
 
 
 @dataclass
@@ -265,6 +280,7 @@ def create_app(
     kb_dir: Path | None = None,
     static_dir: Path | None = None,
     frontend_dist_dir: Path | None = None,
+    auth_db_path: Path | None = None,
 ) -> FastAPI:
     """Create configured AegisCampus FastAPI application."""
     root = Path(project_root or _default_project_root())
@@ -275,6 +291,7 @@ def create_app(
     kb_base = Path(kb_dir or root / "knowledge_base")
     static_base = Path(static_dir or root / "static_canonical")
     dist_dir = Path(frontend_dist_dir or root / "frontend" / "dist")
+    auth_store = LocalAuthStore(auth_db_path or (out_base / ".aegiscampus_auth.db"))
 
     fastapi_app = FastAPI(title="AegisCampus SOP Governance API", version="1.0.0")
     fastapi_app.add_middleware(
@@ -287,6 +304,72 @@ def create_app(
 
     jobs_lock = threading.Lock()
     jobs: dict[str, RunJob] = {}
+
+    def _extract_token(
+        aegis_session: str | None = Cookie(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> str | None:
+        if authorization and authorization.lower().startswith("bearer "):
+            return authorization[7:].strip()
+        return aegis_session
+
+    @fastapi_app.post("/api/auth/signup")
+    def auth_signup(body: SignupRequest, response: Response) -> dict[str, Any]:
+        if not EMAIL_RE.fullmatch(body.email.strip()):
+            raise HTTPException(status_code=400, detail="Please enter a valid email address.")
+        try:
+            user, token = auth_store.signup(
+                full_name=body.full_name,
+                email=body.email,
+                password=body.password,
+                institution=body.institution,
+                role=body.role,
+            )
+        except AuthConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        response.set_cookie(
+            key="aegis_session",
+            value=token,
+            httponly=True,
+            samesite="lax",
+            max_age=7 * 24 * 3600,
+        )
+        return {"authenticated": True, "user": user}
+
+    @fastapi_app.post("/api/auth/login")
+    def auth_login(body: LoginRequest, response: Response) -> dict[str, Any]:
+        try:
+            user, token = auth_store.login(email=body.email, password=body.password)
+        except AuthInvalidError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        response.set_cookie(
+            key="aegis_session",
+            value=token,
+            httponly=True,
+            samesite="lax",
+            max_age=7 * 24 * 3600,
+        )
+        return {"authenticated": True, "user": user}
+
+    @fastapi_app.post("/api/auth/logout")
+    def auth_logout(
+        response: Response,
+        aegis_session: str | None = Cookie(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        token = _extract_token(aegis_session, authorization)
+        auth_store.logout(token)
+        response.delete_cookie("aegis_session")
+        return {"authenticated": False}
+
+    @fastapi_app.get("/api/auth/me")
+    def auth_me(
+        aegis_session: str | None = Cookie(default=None),
+        authorization: str | None = Header(default=None),
+    ) -> dict[str, Any]:
+        token = _extract_token(aegis_session, authorization)
+        user = auth_store.get_user_by_token(token)
+        return {"authenticated": user is not None, "user": user}
 
     def _run_summary(run_id: str, rate: float) -> dict[str, Any]:
         rdir = out_base / run_id

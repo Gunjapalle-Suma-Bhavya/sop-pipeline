@@ -1,17 +1,37 @@
-import { BookOpen, Plus, Search, ShieldCheck, ChevronDown, ChevronRight, Phone } from "lucide-react";
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronRight,
+  Home,
+  LogIn,
+  LogOut,
+  Phone,
+  Plus,
+  Search,
+  ShieldCheck,
+} from "lucide-react";
 import { useState } from "react";
-import type { RunSummary } from "../types";
+import type { AuthUser, RunSummary } from "../types";
 
 interface SidebarProps {
   runs: RunSummary[];
   selectedRunId: string | null;
+  user: AuthUser | null;
   onSelectRun: (runId: string) => void;
   onNewPlaybook: () => void;
+  onGoHome: () => void;
+  onOpenLogin: () => void;
+  onLogout: () => void;
 }
 
 function StatusDot({ status, approved }: { status: string; approved: boolean }) {
   if (status === "PUBLISHABLE" && approved) {
-    return <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 ring-4 ring-emerald-400/20" title="Approved" />;
+    return (
+      <span
+        className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400 ring-4 ring-emerald-400/20"
+        title="Approved"
+      />
+    );
   }
   if (status === "PUBLISHABLE") {
     return <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-emerald-400" title="Publishable" />;
@@ -22,7 +42,16 @@ function StatusDot({ status, approved }: { status: string; approved: boolean }) 
   return <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400" title={status} />;
 }
 
-export function Sidebar({ runs, selectedRunId, onSelectRun, onNewPlaybook }: SidebarProps) {
+export function Sidebar({
+  runs,
+  selectedRunId,
+  user,
+  onSelectRun,
+  onNewPlaybook,
+  onGoHome,
+  onOpenLogin,
+  onLogout,
+}: SidebarProps) {
   const [query, setQuery] = useState("");
   const [showExamples, setShowExamples] = useState(false);
 
@@ -34,21 +63,46 @@ export function Sidebar({ runs, selectedRunId, onSelectRun, onNewPlaybook }: Sid
   const userRuns = filtered.filter((r) => !r.is_example);
   const exampleRuns = filtered.filter((r) => r.is_example);
 
+  const initials = user
+    ? user.full_name
+        .split(" ")
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase())
+        .join("")
+    : "G";
+
   return (
     <aside className="flex h-screen w-72 shrink-0 flex-col border-r border-slate-800 bg-slate-950 text-slate-100">
       {/* Brand Header */}
-      <div className="flex items-center gap-3 px-4 pt-5 pb-4">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-teal-400 shadow-lg shadow-blue-500/20">
-          <ShieldCheck className="h-5 w-5 text-white" />
-        </div>
-        <div className="min-w-0">
-          <div className="truncate bg-gradient-to-r from-sky-300 via-teal-200 to-indigo-200 bg-clip-text text-sm font-bold tracking-tight text-transparent">
-            AegisCampus
+      <div className="flex items-center justify-between gap-2 px-4 pt-5 pb-4">
+        <button
+          type="button"
+          onClick={onGoHome}
+          className="flex min-w-0 items-center gap-3 text-left transition hover:opacity-90"
+          title="Back to Home Page"
+        >
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-teal-400 shadow-lg shadow-blue-500/20">
+            <ShieldCheck className="h-5 w-5 text-white" />
           </div>
-          <div className="truncate text-[11px] font-medium text-slate-400">
-            Campus Safety Governance
+          <div className="min-w-0">
+            <div className="truncate bg-gradient-to-r from-sky-300 via-teal-200 to-indigo-200 bg-clip-text text-sm font-bold tracking-tight text-transparent">
+              AegisCampus
+            </div>
+            <div className="truncate text-[11px] font-medium text-slate-400">
+              Campus Safety Governance
+            </div>
           </div>
-        </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={onGoHome}
+          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-white"
+          title="Home Page"
+        >
+          <Home className="h-4 w-4" />
+        </button>
       </div>
 
       {/* Primary Action */}
@@ -165,13 +219,48 @@ export function Sidebar({ runs, selectedRunId, onSelectRun, onNewPlaybook }: Sid
         )}
       </div>
 
-      {/* Emergency Footer */}
-      <div className="border-t border-slate-800/80 bg-slate-900/60 px-4 py-3 text-[11px] text-slate-400">
-        <div className="flex items-center gap-1.5 font-semibold text-slate-300">
-          <Phone className="h-3.5 w-3.5 text-teal-400" />
-          24x7 National Helplines
+      {/* Account & Emergency Footer */}
+      <div className="border-t border-slate-800/80 bg-slate-900/60 p-3.5 space-y-3">
+        {user ? (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-900 px-3 py-2 ring-1 ring-slate-800">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600 text-xs font-bold text-white">
+                {initials}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-white">{user.full_name}</div>
+                <div className="truncate text-[10px] text-slate-400">
+                  {user.role}{user.institution ? ` · ${user.institution}` : ""}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onLogout}
+              className="shrink-0 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-rose-300"
+              title="Log Out"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenLogin}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800"
+          >
+            <LogIn className="h-3.5 w-3.5 text-sky-400" />
+            Log In / Sign Up
+          </button>
+        )}
+
+        <div className="px-1 text-[11px] text-slate-400">
+          <div className="flex items-center gap-1.5 font-semibold text-slate-300">
+            <Phone className="h-3.5 w-3.5 text-teal-400" />
+            24x7 National Helplines
+          </div>
+          <div className="mt-0.5 text-slate-400">Emergency: 112 · Tele-MANAS: 14416</div>
         </div>
-        <div className="mt-0.5 text-slate-400">Emergency: 112 · Tele-MANAS: 14416</div>
       </div>
     </aside>
   );

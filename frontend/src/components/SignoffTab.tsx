@@ -1,17 +1,22 @@
 import { CheckCircle2, Lock, Stethoscope } from "lucide-react";
 import { useState } from "react";
 import { api } from "../api";
-import type { RunDetail } from "../types";
+import type { AuthUser, RunDetail } from "../types";
 
 interface SignoffTabProps {
   run: RunDetail;
+  user: AuthUser | null;
   onSignoffSaved: () => Promise<void>;
 }
 
-export function SignoffTab({ run, onSignoffSaved }: SignoffTabProps) {
+export function SignoffTab({ run, user, onSignoffSaved }: SignoffTabProps) {
   const isPublishable = run.manifest?.overall_status === "PUBLISHABLE";
-  const [reviewerName, setReviewerName] = useState(run.signoff?.reviewer_name || "");
-  const [reviewerRole, setReviewerRole] = useState(run.signoff?.reviewer_role || "Campus Counsellor");
+  const [reviewerName, setReviewerName] = useState(
+    run.signoff?.reviewer_name || user?.full_name || ""
+  );
+  const [reviewerRole, setReviewerRole] = useState(
+    run.signoff?.reviewer_role || user?.role || "Campus Counsellor"
+  );
   const [decision, setDecision] = useState<"APPROVED" | "CHANGES_REQUESTED">(
     run.signoff?.decision || "APPROVED"
   );
