@@ -85,7 +85,7 @@ export function SignoffTab({ run, user, onSignoffSaved }: SignoffTabProps) {
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
+          className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6"
         >
           <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
@@ -137,7 +137,7 @@ export function SignoffTab({ run, user, onSignoffSaved }: SignoffTabProps) {
 
           <div className="mt-4">
             <label className="block text-xs font-semibold text-slate-700">Decision</label>
-            <div className="mt-1.5 flex gap-3">
+            <div className="mt-1.5 flex flex-col gap-2.5 sm:flex-row sm:gap-3">
               {(["APPROVED", "CHANGES_REQUESTED"] as const).map((opt) => (
                 <button
                   key={opt}
@@ -199,7 +199,7 @@ export function SignoffTab({ run, user, onSignoffSaved }: SignoffTabProps) {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50"
+              className="w-full rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50 sm:w-auto"
             >
               {submitting ? "Saving Sign-Off…" : "Record Counsellor Sign-Off"}
             </button>

@@ -81,8 +81,8 @@ export function ReaderTab({ run, initialChapterId }: ReaderTabProps) {
   return (
     <div className="space-y-4">
       {/* View Switcher & Export Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs">
-        <div className="inline-flex rounded-lg bg-slate-100 p-1">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-xs sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="grid grid-cols-1 gap-1 rounded-lg bg-slate-100 p-1 sm:inline-flex">
           {[
             { id: "interactive", label: "Chapter + Cited Sources", icon: BookOpen },
             { id: "pdf", label: "Compiled LaTeX PDF", icon: FileText },
@@ -142,7 +142,7 @@ export function ReaderTab({ run, initialChapterId }: ReaderTabProps) {
                 <iframe
                   title="Compiled Playbook PDF"
                   src={`/api/runs/${encodeURIComponent(run.run_id)}/pdf#navpanes=0&view=FitH`}
-                  className="block h-[780px] w-full border-0"
+                  className="block h-[65vh] min-h-[460px] w-full border-0 sm:h-[780px]"
                 />
               </div>
               {run.has_tex && (
@@ -280,7 +280,7 @@ export function ReaderTab({ run, initialChapterId }: ReaderTabProps) {
                                 key={eid}
                                 type="button"
                                 onClick={() => focusCitation(eid)}
-                                className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-medium transition ${
+                                className={`max-w-full rounded-md px-2 py-0.5 text-left font-mono text-[11px] font-medium break-all transition sm:break-normal ${
                                   isActiveCit
                                     ? "bg-blue-600 text-white shadow-xs"
                                     : "bg-blue-50 text-blue-700 ring-1 ring-blue-200 hover:bg-blue-100"
@@ -318,19 +318,19 @@ export function ReaderTab({ run, initialChapterId }: ReaderTabProps) {
 
             {/* Right: Backing Sources (Highlighted on Citation Click) */}
             <div className="lg:col-span-5">
-              <div className="sticky top-20 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 lg:sticky lg:top-20">
                 <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">
                       Backing Legal &amp; Campus Sources ({uniqueCits.length})
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Click any citation pill on the left to jump to its verified passage.
+                      Click any citation pill to jump to its verified passage.
                     </p>
                   </div>
                 </div>
 
-                <div className="max-h-[650px] space-y-3 overflow-y-auto pr-1">
+                <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1 lg:max-h-[650px]">
                   {uniqueCits.length === 0 ? (
                     <div className="text-xs text-slate-500">No citations recorded for this chapter.</div>
                   ) : (

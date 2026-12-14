@@ -152,8 +152,8 @@ export function AuditTraceTab({ run }: AuditTraceTabProps) {
             <div className="p-6 text-center text-xs text-slate-500">No matching events.</div>
           ) : (
             filteredEvents.map((ev, idx) => (
-              <div key={idx} className="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-xs">
-                <div className="flex items-center gap-2.5">
+              <div key={idx} className="flex flex-col gap-1 px-4 py-2.5 text-xs sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:px-5">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">
                     {ev.event}
                   </span>
@@ -161,7 +161,7 @@ export function AuditTraceTab({ run }: AuditTraceTabProps) {
                     <span className="font-mono font-bold text-blue-700">{ev.chapter_id}</span>
                   )}
                   {ev.status && <span className="text-slate-600">{ev.status}</span>}
-                  {ev.detail && <span className="text-slate-500">{ev.detail}</span>}
+                  {ev.detail && <span className="break-words text-slate-500">{ev.detail}</span>}
                 </div>
                 {ev.ts && (
                   <span className="font-mono text-[11px] text-slate-400">

@@ -87,7 +87,7 @@ export function LauncherView({
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       {/* Compact Hero */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-7 text-white shadow-xl">
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-blue-950 to-indigo-950 p-5 text-white shadow-xl sm:p-7">
         <div className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-teal-400/15 blur-3xl" />
         <div className="relative flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div className="max-w-2xl">
@@ -95,10 +95,10 @@ export function LauncherView({
               <Sparkles className="h-3.5 w-3.5 text-teal-300" />
               Campus Crisis Governance
             </span>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-white md:text-3xl">
+            <h1 className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl md:text-3xl">
               Safer Campus Crisis Playbooks, Verified Before Release.
             </h1>
-            <p className="mt-2 text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">
               Blend Indian statutory mandates (MHCA 2017, SC orders, Tele-MANAS 14416) with your college
               hostel and clinic rules into an audited, printable LaTeX PDF handbook.
             </p>
@@ -107,7 +107,7 @@ export function LauncherView({
             <button
               type="button"
               onClick={() => onSelectRun(sampleRun.run_id)}
-              className="inline-flex shrink-0 items-center gap-2 self-start rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/20 md:self-center"
+              className="inline-flex w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur transition hover:bg-white/20 md:w-auto"
             >
               <CheckCircle2 className="h-4 w-4 text-emerald-300" />
               Preview Passing Playbook
@@ -160,31 +160,33 @@ export function LauncherView({
       {/* Create Playbook Card */}
       <form
         onSubmit={handleSubmit}
-        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+        className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"
       >
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Create Your Campus Playbook</h2>
+            <h2 className="text-base font-bold text-slate-900 sm:text-lg">Create Your Campus Playbook</h2>
             <p className="text-xs text-slate-500">
               Configure a run below. All 8 chapters draft, audit, and compile into a formatted LaTeX PDF.
             </p>
           </div>
           {selectedProvMeta && (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
+              className={`inline-flex max-w-full items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${
                 selectedProvMeta.ready
                   ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
                   : "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${
+                className={`h-2 w-2 shrink-0 rounded-full ${
                   selectedProvMeta.ready ? "bg-emerald-500" : "bg-amber-500"
                 }`}
               />
-              {selectedProvMeta.ready
-                ? `Connected: ${selectedProvMeta.model} (${selectedProvMeta.host})`
-                : `API key needed in .env for ${selectedProvMeta.id}`}
+              <span className="truncate">
+                {selectedProvMeta.ready
+                  ? `Connected: ${selectedProvMeta.model} (${selectedProvMeta.host})`
+                  : `API key needed in .env for ${selectedProvMeta.id}`}
+              </span>
             </span>
           )}
         </div>
@@ -326,7 +328,7 @@ export function LauncherView({
           <button
             type="submit"
             disabled={isBusy}
-            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             <Play className="h-4 w-4" />
             {isBusy ? "Running Safety Pipeline…" : "Build & Audit Playbook"}

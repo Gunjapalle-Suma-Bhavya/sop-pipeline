@@ -74,7 +74,7 @@ export function ScorecardTab({
   return (
     <div className="space-y-6">
       {/* KPI Summary Grid */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
           <div className="text-xs font-semibold text-slate-500">Publication Score</div>
           <div className="mt-1 flex items-baseline gap-1">
@@ -170,21 +170,21 @@ export function ScorecardTab({
                   <div
                     key={ch.chapter_id}
                     onClick={() => setSelectedChapterId(ch.chapter_id)}
-                    className={`flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 transition ${
+                    className={`flex cursor-pointer flex-col gap-2.5 px-4 py-3 transition sm:flex-row sm:items-center sm:justify-between sm:gap-3 ${
                       isSelected ? "bg-blue-50/70" : "hover:bg-slate-50"
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="shrink-0 whitespace-nowrap font-mono text-xs font-bold text-slate-900">
                           {ch.chapter_id}
                         </span>
-                        <span className="truncate text-sm font-semibold text-slate-800">
+                        <span className="min-w-0 text-sm font-semibold text-slate-800">
                           {ch.title}
                         </span>
                         {ch.is_static && (
                           <span
-                            className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
+                            className="inline-flex shrink-0 items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600"
                             title="Deterministic static canonical rules"
                           >
                             <Lock className="h-2.5 w-2.5" /> Canonical
@@ -198,7 +198,7 @@ export function ScorecardTab({
                       )}
                     </div>
 
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:justify-end sm:gap-2.5">
                       <span className="font-mono text-xs font-semibold text-slate-700">
                         {ch.score !== null ? `${ch.score.toFixed(1)}` : "NOT_SCORED"}
                       </span>

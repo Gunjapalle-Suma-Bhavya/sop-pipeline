@@ -4,6 +4,7 @@ import {
   Coins,
   Download,
   Loader2,
+  Menu,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -37,6 +38,7 @@ export default function App() {
   const [screen, setScreen] = useState<ScreenView>("home");
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [usage, setUsage] = useState<UsageResponse | null>(null);
   const [runs, setRuns] = useState<RunSummary[]>([]);
@@ -203,11 +205,13 @@ export default function App() {
   const approvedBy = runDetail?.manifest?.human_approved_by;
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-50 text-slate-900">
+    <div className="flex min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 lg:h-screen lg:overflow-hidden">
       <Sidebar
         runs={runs}
         selectedRunId={selectedRunId}
         user={user}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
         onSelectRun={(id) => {
           setSelectedRunId(id);
           setActiveTab("scorecard");
@@ -220,60 +224,70 @@ export default function App() {
         onLogout={handleLogout}
       />
 
-      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        {/* Sticky Top Bar with Live Rupee Credits */}
-        <header className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-6 py-3.5">
-          <div className="flex min-w-0 items-center gap-3">
-            <h2 className="truncate text-base font-bold text-slate-900">
-              {runDetail ? runDetail.display_name : "Create Campus Playbook"}
-            </h2>
-            {runDetail && (
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  activeOverall === "PUBLISHABLE" && approvedBy
-                    ? "bg-emerald-100 text-emerald-800"
-                    : activeOverall === "PUBLISHABLE"
-                    ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                    : activeOverall === "BLOCKED" || activeOverall === "STATIC_ERROR"
-                    ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
-                    : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
-                }`}
+      <div className="flex min-w-0 flex-1 flex-col overflow-x-hidden lg:overflow-hidden">
+        {/* Sticky Responsive Header Bar */}
+        <header className="sticky top-0 z-30 flex shrink-0 flex-col gap-2.5 border-b border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-3.5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 items-center justify-between gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 lg:hidden"
+                aria-label="Open navigation menu"
               >
-                {activeOverall === "PUBLISHABLE" && approvedBy
-                  ? "Approved & Ready"
-                  : activeOverall || "DRAFT"}
-              </span>
-            )}
+                <Menu className="h-4 w-4" />
+              </button>
+              <h2 className="truncate text-sm font-bold text-slate-900 sm:text-base">
+                {runDetail ? runDetail.display_name : "Create Campus Playbook"}
+              </h2>
+              {runDetail && (
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold sm:text-xs ${
+                    activeOverall === "PUBLISHABLE" && approvedBy
+                      ? "bg-emerald-100 text-emerald-800"
+                      : activeOverall === "PUBLISHABLE"
+                      ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                      : activeOverall === "BLOCKED" || activeOverall === "STATIC_ERROR"
+                      ? "bg-rose-50 text-rose-700 ring-1 ring-rose-200"
+                      : "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                  }`}
+                >
+                  {activeOverall === "PUBLISHABLE" && approvedBy
+                    ? "Approved"
+                    : activeOverall || "DRAFT"}
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Live Credits Pill */}
-            <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
-              <Coins className="h-3.5 w-3.5 text-amber-500" />
+            <div className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-700 sm:rounded-full sm:text-xs">
+              <Coins className="h-3.5 w-3.5 shrink-0 text-amber-500" />
               {runDetail ? (
-                <span>
+                <span className="truncate sm:whitespace-normal">
                   Playbook:{" "}
                   <strong className="font-mono">
                     {runDetail.usage_inr !== null ? `₹${runDetail.usage_inr.toFixed(2)}` : "N/A"}
                   </strong>{" "}
-                  ({runDetail.api_calls} calls) · Project Total:{" "}
+                  ({runDetail.api_calls}) · Total:{" "}
                   <strong className="font-mono">
                     ₹{(usage?.project_total_inr ?? 0).toFixed(2)}
                   </strong>
                 </span>
               ) : (
                 <span>
-                  Project Credits Used:{" "}
+                  Project Credits:{" "}
                   <strong className="font-mono">
                     ₹{(usage?.project_total_inr ?? 0).toFixed(2)}
                   </strong>{" "}
-                  ({usage?.project_total_calls ?? 0} API calls)
+                  ({usage?.project_total_calls ?? 0} calls)
                 </span>
               )}
             </div>
 
             {runDetail && (
-              <>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   disabled={isBusy}
@@ -284,7 +298,7 @@ export default function App() {
                       provider: runDetail.manifest?.provider || "mock",
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:px-3"
                 >
                   <RefreshCw className="h-3.5 w-3.5" /> Resume
                 </button>
@@ -298,7 +312,7 @@ export default function App() {
                       provider: runDetail.manifest?.provider || "mock",
                     })
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50 sm:px-3"
                 >
                   <RotateCcw className="h-3.5 w-3.5" /> Re-run
                 </button>
@@ -310,41 +324,43 @@ export default function App() {
                     <Download className="h-3.5 w-3.5" /> PDF
                   </a>
                 )}
-              </>
+              </div>
             )}
           </div>
         </header>
 
         {/* Main Scrollable Canvas */}
-        <main className="flex-1 overflow-y-auto px-6 py-6">
+        <main className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
           {/* Live SSE Progress Banner */}
           {liveJob && (
             <div
-              className={`mx-auto mb-6 max-w-5xl rounded-2xl border p-4 shadow-sm ${
+              className={`mx-auto mb-5 max-w-5xl rounded-2xl border p-4 shadow-sm ${
                 liveJob.error
                   ? "border-rose-200 bg-rose-50"
                   : "border-blue-200 bg-blue-50/70"
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  {!liveJob.error && <Loader2 className="h-4 w-4 animate-spin text-blue-600" />}
-                  {liveJob.error
-                    ? `Run failed (${liveJob.runId}): ${liveJob.error}`
-                    : `Executing ${liveJob.action} on "${liveJob.runId}"…`}
+                <div className="flex items-center gap-2 text-xs font-bold text-slate-900 sm:text-sm">
+                  {!liveJob.error && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-blue-600" />}
+                  <span className="break-words">
+                    {liveJob.error
+                      ? `Run failed (${liveJob.runId}): ${liveJob.error}`
+                      : `Executing ${liveJob.action} on "${liveJob.runId}"…`}
+                  </span>
                 </div>
                 <span className="font-mono text-xs text-slate-500">
                   {liveJob.events.length} live events
                 </span>
               </div>
               {!liveJob.error && (
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap gap-1.5 sm:gap-2">
                   {(meta?.chapters || []).map((ch) => {
                     const st = liveJob.chapterStates[ch.id];
                     return (
                       <span
                         key={ch.id}
-                        className={`rounded-lg px-2.5 py-1 font-mono text-[11px] font-semibold ${
+                        className={`rounded-lg px-2 py-1 font-mono text-[11px] font-semibold ${
                           st === "ACCEPTED|PASS"
                             ? "bg-emerald-100 text-emerald-800"
                             : st?.includes("FAIL")
@@ -382,8 +398,8 @@ export default function App() {
             </div>
           ) : runDetail ? (
             <div className="mx-auto max-w-6xl space-y-5">
-              {/* Clean 4-Tab Bar */}
-              <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+              {/* Responsive 4-Tab Bar */}
+              <nav className="grid grid-cols-2 gap-2 border-b border-slate-200 pb-3 sm:flex sm:flex-wrap">
                 {[
                   { id: "scorecard", label: "Safety Scorecard", icon: ShieldCheck },
                   { id: "reader", label: "Playbook & Sources", icon: BookOpen },
@@ -396,14 +412,14 @@ export default function App() {
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id as ActiveTab)}
-                      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+                      className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition sm:justify-start sm:px-4 sm:text-sm ${
                         active
                           ? "bg-slate-900 text-white shadow-xs"
                           : "bg-white text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
                       }`}
                     >
-                      <tab.icon className="h-4 w-4" />
-                      {tab.label}
+                      <tab.icon className="h-4 w-4 shrink-0" />
+                      <span className="truncate">{tab.label}</span>
                     </button>
                   );
                 })}

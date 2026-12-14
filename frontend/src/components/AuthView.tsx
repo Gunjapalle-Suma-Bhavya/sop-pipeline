@@ -55,18 +55,18 @@ export function AuthView({ initialMode, onBackHome, onSuccess }: AuthViewProps) 
   };
 
   return (
-    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-12">
+    <div className="flex min-h-screen flex-col justify-center bg-slate-50 px-4 py-8 sm:py-12">
       <div className="mx-auto w-full max-w-md">
         <button
           type="button"
           onClick={onBackHome}
-          className="mb-6 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-slate-900"
+          className="mb-5 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-slate-900 sm:mb-6"
         >
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Home
         </button>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-lg shadow-slate-200/60">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-lg shadow-slate-200/60 sm:p-7">
           {/* Logo */}
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-teal-500 shadow-sm">
