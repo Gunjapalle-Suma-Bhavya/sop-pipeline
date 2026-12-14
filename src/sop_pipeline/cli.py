@@ -311,6 +311,18 @@ def eval_rag_cmd(
     raise typer.Exit(0 if (report.recall_at_5 >= 0.85 and report.abstention_accuracy == 1.0) else 3)
 
 
+@app.command(name="ui")
+def ui_cmd(
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind host"),
+    port: int = typer.Option(8000, "--port", help="Bind port"),
+) -> None:
+    """Launch the AegisCampus React + FastAPI web console."""
+    import uvicorn
+
+    console.print(f"[bold green]AegisCampus Web UI:[/bold green] http://{host}:{port}")
+    uvicorn.run("sop_pipeline.web.server:app", host=host, port=port, reload=False)
+
+
 @app.command()
 def version() -> None:
     """Print package version."""
