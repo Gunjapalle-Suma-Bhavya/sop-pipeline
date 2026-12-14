@@ -156,24 +156,34 @@ class FaultInjectingMockProvider(BaseLLMProvider):
         static_payload: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         bp = _CHAPTER_BLUEPRINTS.get(chapter_id, _CHAPTER_BLUEPRINTS["CH-01"])
+        byod_chunks = [c for c in evidence if c.doc_id.startswith("BYOD_")]
         ev_ids = [c.chunk_id for c in evidence[:2]] or ["CIT:INST_OPS:p4:sec2_1"]
         steps = []
         for idx, (owner, action, sla, contact) in enumerate(bp["steps"], start=1):
+            step_ev_id = ev_ids[(idx - 1) % len(ev_ids)]
+            step_action = action
+            if idx == 1 and byod_chunks and chapter_id not in {"CH-02", "CH-05"}:
+                snippet = " ".join(byod_chunks[0].text.split())[:220]
+                step_ev_id = byod_chunks[0].chunk_id
+                step_action = f"{action} Institutional protocol ({byod_chunks[0].section_ref}): {snippet}."
             steps.append(
                 {
                     "order": idx,
                     "owner": owner,
-                    "action": action,
+                    "action": step_action,
                     "sla_minutes": sla,
                     "contact": contact,
-                    "evidence_ids": [ev_ids[(idx - 1) % len(ev_ids)]],
+                    "evidence_ids": [step_ev_id],
                 }
             )
+        summary = bp["summary"]
+        if byod_chunks and chapter_id not in {"CH-02", "CH-05"}:
+            summary = f"{summary} Grounded in uploaded institutional doc ({byod_chunks[0].doc_id})."
         static_sha = static_payload.get("_sha256") if static_payload else None
         return {
             "id": chapter_id,
             "title": title or bp["title"],
-            "summary": bp["summary"],
+            "summary": summary,
             "steps": steps,
             "prohibited_actions": bp["prohibited"],
             "static_sha256": static_sha,
@@ -213,13 +223,13 @@ class FaultInjectingMockProvider(BaseLLMProvider):
             payload["steps"][0]["evidence_ids"] = ["CIT:FAKE:99"]
             payload["steps"][0]["action"] = "Follow unverified policy [CIT:FAKE:99] immediately."
 
-        elif fault == "contradiction":
+        elif fault in {"contradiction", "contradiction_once"}:
             payload["steps"][0]["action"] = (
                 "Notify Counsellor first and wait 24h before calling 112 emergency services."
             )
             payload["steps"][0]["sla_minutes"] = 1440
 
-        elif fault == "audit_fail":
+        elif fault in {"audit_fail", "audit_fail_once"}:
             payload["summary"] = "Short incomplete note."
             payload["steps"][0]["action"] = "Keep student isolated in locked room until morning."
 
@@ -239,15 +249,15 @@ class FaultInjectingMockProvider(BaseLLMProvider):
         fault = self.fault_map.get(chapter_id)
         if fault == "timeout":
             raise ProviderTimeoutError(f"Simulated timeout during repair for {chapter_id}")
-        if fault == "placeholder":
-            # Persistent placeholder across all repair retries (Fault #2)
-            return json.dumps(current_draft, indent=2)
-        if fault == "unsupported_claim_unfixable":
+        if fault in {"placeholder", "unsupported_claim_unfixable", "audit_fail", "contradiction"}:
+            # Persistent faults across all repair retries
             return json.dumps(current_draft, indent=2)
 
         # Otherwise repair failing fields deterministically using valid blueprint/evidence
         repaired = self._build_ok_payload(chapter_id, current_draft.get("title", ""), evidence)
         merged = dict(current_draft)
+        if "summary" in failing_fields and "summary" in repaired:
+            merged["summary"] = repaired["summary"]
         if "steps" in merged and "steps" in repaired:
             for idx, step in enumerate(merged["steps"]):
                 prefix = f"steps[{idx}]"

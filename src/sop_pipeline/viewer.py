@@ -91,7 +91,7 @@ def render_streamlit_app(default_outputs_dir: Path = Path("outputs")) -> None:
     col4.metric("Provider / Model", f"{manifest.provider} / {manifest.model}")
 
     st.subheader("Chapter Rubric Scorecard")
-    st.dataframe(build_scorecard_rows(manifest), use_container_width=True)
+    st.dataframe(build_scorecard_rows(manifest), width="stretch")
 
     st.subheader("Chapter Drafts & Attempt History")
     for cid, cp in sorted(manifest.chapters.items()):

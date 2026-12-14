@@ -25,10 +25,15 @@ class ProviderTruncationError(ProviderError):
         self.finish_reason = finish_reason
 
 
+class ProviderAuditError(ProviderError):
+    """Raised when an LLM auditor or consistency check returns invalid/malformed output."""
+
+
 class BaseLLMProvider(ABC):
     """Interface implemented by both FaultInjectingMockProvider and live API adapters."""
 
     model: str = "base"
+    requires_llm_audit: bool = False
 
     @abstractmethod
     def complete(
@@ -66,3 +71,16 @@ class BaseLLMProvider(ABC):
     def check_consistency(self, drafts: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
         """Optional secondary LLM semantic consistency check across chapters."""
         return {}
+
+    def get_usage_summary(self) -> dict[str, Any]:
+        """Return accumulated token, call, and cost telemetry for this run."""
+        return {
+            "provider": "offline_mock",
+            "model": self.model,
+            "api_calls": 0,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "cost_usd": 0.0,
+            "cost_source": "offline_mock",
+        }

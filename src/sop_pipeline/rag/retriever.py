@@ -91,6 +91,7 @@ class HybridRetriever:
         rrf_k: int = 60,
         min_chunks: int = 2,
         min_overlap_tokens: int = 1,
+        min_relevance_score: float = 0.01,
         logger: EventLogger | None = None,
         dense_index: Any = None,
     ) -> None:
@@ -98,6 +99,7 @@ class HybridRetriever:
         self.rrf_k = rrf_k
         self.min_chunks = min_chunks
         self.min_overlap_tokens = min_overlap_tokens
+        self.min_relevance_score = min_relevance_score
         self.logger = logger
         self.dense_index = dense_index
 
@@ -140,9 +142,15 @@ class HybridRetriever:
         )
 
         # 4. Dense cosine ranking (ChromaDB + /v1/embeddings when configured, else offline hash-TF fallback)
+        dense_scores: list[float] | None = None
         if self.dense_index is not None:
-            dense_scores = self.dense_index.score_chunks(query, clean)
-        else:
+            try:
+                dense_scores = self.dense_index.score_chunks(query, clean)
+            except Exception as exc:
+                if self.logger is not None:
+                    self.logger.log("DENSE_INDEX_FALLBACK", reason=str(exc))
+                dense_scores = None
+        if dense_scores is None:
             q_vec = _hash_tf_vector(query)
             dense_scores = [_cosine(q_vec, _hash_tf_vector(c.text)) for c in clean]
         dense_ranked = sorted(
@@ -162,12 +170,16 @@ class HybridRetriever:
             key=lambda i: (-rrf_scores[i], clean[i].authority_tier, clean[i].chunk_id),
         )[:8]
 
-        # Relevance filter: require lexical overlap or positive BM25/dense signal
+        # Relevance filter: require lexical overlap, positive BM25/dense signal, and minimum RRF relevance
         qualified: list[EvidenceChunk] = []
         for idx in top8_indices:
             chunk = clean[idx]
             overlap = len(q_set & set(tokenized_docs[idx]))
-            if overlap >= self.min_overlap_tokens and (bm25_scores[idx] > 0 or dense_scores[idx] > 0.12):
+            if (
+                overlap >= self.min_overlap_tokens
+                and (bm25_scores[idx] > 0 or dense_scores[idx] > 0.12)
+                and rrf_scores[idx] >= self.min_relevance_score
+            ):
                 qualified.append(chunk.model_copy(update={"score": round(rrf_scores[idx], 6)}))
 
         selected = qualified[:top_k]

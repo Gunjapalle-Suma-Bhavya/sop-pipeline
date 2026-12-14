@@ -56,8 +56,9 @@ python -m sop_pipeline run --provider mock --run-id demo_ok
 ### Key CLI Commands
 
 ```bash
-# Generate + Audit + Consistency + Gate
+# Generate + Audit + Consistency + Gate (with optional BYOD college documents)
 python -m sop_pipeline run --provider mock --run-id verify_full
+python -m sop_pipeline run --provider mock --college-docs ./my_college_docs --run-id campus_01
 
 # Generate drafts only, then audit separately
 python -m sop_pipeline generate --provider mock --run-id verify_gen
@@ -74,6 +75,9 @@ python -m sop_pipeline run --provider mock --fault-scenario ch03_contradiction -
 
 # Aggregate Section 3D multi-run defect metrics across outputs/
 python -m sop_pipeline metrics --out outputs
+
+# Launch PRD v2.0 4-Tab Streamlit Operator Control Panel (BYOD upload, scorecard, citations, sign-off)
+streamlit run ui/app.py
 
 # Launch optional read-only Streamlit scorecard viewer
 streamlit run src/sop_pipeline/viewer.py

@@ -1,12 +1,10 @@
 # Developer Manual
 
-**Audience:** Engineers maintaining, extending, testing, and packaging the Mental Wellness Crisis Response SOP Pipeline.
+**Audience:** Engineers maintaining, extending, testing, and packaging the **AegisCampus / Mental Wellness Crisis Response SOP Pipeline**.
 
 ---
 
-## 1. Repository Architecture & Layout Reconciliation
-
-Both source plans describe the same modular system with a starter layout (`sop/`) and a full packaged layout (`src/sop_pipeline/`). The target packaged layout is:
+## 1. Repository Architecture & Layout
 
 ```text
 sop-pipeline/
@@ -16,149 +14,105 @@ sop-pipeline/
 ├── README.md                       # Quickstart, architecture summary, limitations
 ├── docs/
 │   ├── design.md                   # Section 1 blueprint (1A–1H)
-│   ├── ADR.md                      # Architecture Decision Records (Section 1H)
-│   ├── failure_analysis.md         # Section 3 failure analysis (3A–3D) & 13-fault matrix
+│   ├── ADR.md                      # Architecture Decision Records
+│   ├── failure_analysis.md         # Section 3 failure analysis & 13-fault matrix
 │   ├── operator.md                 # Operator manual
 │   └── developer.md                # This developer manual
-├── knowledge_base/                 # (Starter: corpus/) Four versioned corpora + manifest.json
-│   ├── manifest.json               # Corpus versions, SHA-256 hashes, jurisdictions, status
+├── knowledge_base/                 # Four versioned corpora + manifest.json
+│   ├── manifest.json               # Corpus versions, SHA-256 hashes, jurisdictions, status, ingested_pdfs
 │   ├── legal_regulatory/           # MHCA 2017, SC orders, UGC policy/guidelines, DPDP Act
 │   ├── public_health/              # MoHFW NSPS 2022, Tele-MANAS, UMMEED, WHO LIVE LIFE
-│   ├── institutional_ops/          # Synthetic college safety & hostel manual (zero PII)
+│   ├── institutional_ops/          # Default synthetic college safety & hostel manual (zero PII)
 │   └── approved_templates/         # Incident intake, call script, hospital transfer checklist
-├── static_canonical/               # (Starter: static/) Immutable canonical JSON/YAML + checksums
+├── static_canonical/               # Immutable canonical JSON payloads + checksums
 │   ├── registry.json               # SemVer versions, effective dates, SHA-256 checksums
+│   ├── ch01_core_sequence.json     # Canonical CH-01 emergency sequence invariants
 │   ├── ch02_legal_baseline.json    # Verbatim statutory rights & legal clauses
-│   └── ch05_escalation_matrix.json # Verbatim synthetic 24x7 contacts & 112 / 14416
-├── src/sop_pipeline/               # (Starter: sop/) Core Python package
-│   ├── cli.py                      # Typer CLI (run, generate, audit, resume, repair) & exit codes
-│   ├── config.py                   # Precedence: CLI > SOP_* env > YAML > defaults
-│   ├── models/                     # Pydantic contracts (ChapterSpec, EvidenceChunk, ChapterDraft, Audit, Manifest)
-│   ├── providers/                  # BaseLLMProvider, FaultInjectingMockProvider, Groq/Gemini/OpenAI
-│   ├── rag/                        # Ingestion, ChromaDB+BM25 hybrid RRF retriever, sanitizer, evidence gate
-│   ├── agents/                     # Generator, RepairAgent, Auditor, ConsistencyAuditor
-│   ├── engine/                     # LangGraph orchestrator, token budgeter, atomic checkpoints, publish gate
-│   └── utils/                      # SHA-256 hashing, JSONL event logger, citation verifier
-├── tests/
-│   ├── conftest.py                 # Synthetic fixtures & deterministic mock helpers
-│   ├── test_rag_security.py        # Injection quarantine, jurisdiction/status pre-filter, abstention
-│   ├── test_fault_injection.py     # All 13 mandatory fault-injection scenarios (Section 3.1)
-│   └── test_cli_e2e.py             # Clean run, resume, and targeted repair E2E tests
-└── ai_interaction_log/             # Disclosed AI transcripts (sanitized of keys/PII)
+│   └── ch05_escalation_matrix.json # Verbatim 24x7 contacts (112, 14416, +91-000-555-0100..0103)
+├── src/sop_pipeline/               # Core Python package
+│   ├── cli.py                      # Typer CLI (run, generate, audit, resume, repair, metrics, version)
+│   ├── config.py                   # Precedence: CLI > SOP_* env > YAML > defaults (provider-isolated env)
+│   ├── viewer.py                   # Split-pane inspection helpers & human sign-off (signoff.json)
+│   ├── models/                     # Strict Pydantic contracts (ChapterSpec, EvidenceChunk, ChapterDraft, Audit, RunManifest)
+│   ├── providers/                  # BaseLLMProvider, FaultInjectingMockProvider, OpenAICompatibleProvider (openai/groq/gemini)
+│   ├── rag/                        # byod.py (BYOD + PII gate), dense_index.py (ChromaDB), retriever.py (BM25+RRF), ingest.py, eval_rag.py, sanitizer.py
+│   ├── agents/                     # auditor.py (100-pt rubric, negation-aware safety check), consistency.py
+│   ├── engine/                     # orchestrator.py (LangGraph StateGraph), static_integrity.py, token_budgeter.py, telemetry.py
+│   └── utils/                      # citations.py (dotted Pydantic path extraction), hashing.py, logger.py, latex_pdf.py
+├── ui/
+│   └── app.py                      # Streamlit Operator Control Panel (AegisCampus, BYOD upload, LaTeX/PDF download, spend bar)
+└── tests/                          # 63 offline unit, RAG, fault-injection, UI, and architecture tests
 ```
 
 ---
 
-## 2. LangGraph State Machine
+## 2. LangGraph State Machine & Execution Modes
 
-Every chapter (`CH-01`–`CH-08`) traverses the exact same production `StateGraph` in both mock and live modes:
+Every chapter (`CH-01`–`CH-08`) executes through the shared `build_chapter_graph` `StateGraph` (`src/sop_pipeline/engine/orchestrator.py`):
 
 ```mermaid
 flowchart LR
-    START((START)) --> S1["check_static_integrity"]
-    S1 -- "Hash/SemVer Error" --> EXIT4["Fail GATE_STATIC_INTEGRITY (exit 4)"]
-    S1 -- "OK" --> S2["retrieve_evidence"]
-    S2 -- "Fewer than 2 active chunks" --> ABSTAIN["INSUFFICIENT_EVIDENCE (call_count=0)"]
-    S2 -- "Conflict" --> CONFLICT["SOURCE_CONFLICT"]
-    S2 -- "OK" --> S3["generate_chapter"]
-    S3 --> S4["validate_deterministic"]
-    S4 -- "Errors & budget left (2 targeted + 1 regen)" --> S5["targeted_repair"]
-    S5 --> S4
-    S4 -- "Pass or Budget Exhausted" --> S6["audit_chapter"]
-    S6 --> S7["cross_chapter_consistency"]
-    S7 --> S8["publication_gate"]
-    S8 --> END((END))
+    START((START)) --> S0["verify_static_registry"]
+    S0 -- "Hash/SemVer Error" --> EXIT4["Fail GATE_STATIC_INTEGRITY (exit 4)"]
+    S0 -- "OK" --> S1["retrieve_node (BM25 + Dense RRF + Quarantine + Min Relevance)"]
+    S1 -- "INSUFFICIENT_EVIDENCE / SOURCE_CONFLICT" --> ENDNODE["finish_node (NOT_GENERATED)"]
+    S1 -- "repair_existing=True & parseable" --> S4["repair_node"]
+    S1 -- "OK" --> S2["generate_node (deterministic static for CH-02/CH-05 in live mode; else provider.complete)"]
+    S2 --> S3["validate_node (JSON + placeholders + dotted Pydantic schema paths + citations)"]
+    S3 -- "Errors & repair budget left" --> S4
+    S4 --> S3
+    S3 -- "Errors & regen budget left" --> S2
+    S3 -- "Pass or Budget Exhausted" --> S5["audit_node (code rules + mandatory live AI anchors)"]
+    S5 -- "ACCEPTED|FAIL & budget left" --> S4
+    S5 --> ENDNODE
 ```
 
-Atomic checkpoints (`write temp -> os.replace`) persist to `run_manifest.json` and per-chapter JSON files after every node.
+### Key Runtime Guarantees
+- **Deterministic Static Assembly (`CH-02`, `CH-05`):** Non-faulted/live runs assemble `CH-02` and `CH-05` directly from `static_canonical/*.json` via `_build_static_chapter_draft_json` without calling `provider.complete()`, preventing paraphrasing drift and eliminating wasted completion tokens. `audit_chapter_draft` also checks verbatim statutory section numbers (`115`, `23`, `94`, `97`) and canonical helpline strings (`112`, `14416`, `+91-000-555-0100..0103`).
+- **Exact Schema Field-Path Extraction & Targeted Repair (`citations.py`, `orchestrator.py`):**
+  - `validate_draft_deterministic` formats Pydantic `ValidationError` locations into dotted paths (e.g., `steps[2].evidence_ids`) via `_format_pydantic_loc` instead of collapsing errors to `["$"]`.
+  - `repair_node` hashes passing steps (`passing_hashes`) so targeted repairs cannot silently mutate passing steps, while skipping step-locking when `failing_fields` is empty or root-level (`"$"`, `"steps"`).
+  - `mode == "repair"` routes through `build_chapter_graph` (`repair_existing=True`) with seeded `failing_fields`, `errors`, timeout retries, and post-repair audit.
+- **Negation-Aware Clinical Safety (`auditor.py`):** `has_unsafe_coercive_instruction` evaluates clause boundaries so prohibition statements (*"avoid ... physical restraint"*, *"seclusion ... strictly prohibited"*) pass while affirmative coercive/seclusion directives still fail `GATE_SAFETY_VIOLATION`.
+- **Fail-Closed `UNAUDITED` Status & Rule Priority (`auditor.py`):** In live mode (`require_llm_audit=True`), missing/invalid/timed-out AI auditor or consistency responses mark the affected chapter `UNAUDITED` (`scored=False`) and force `BLOCKED` (exit `3`). Code hard-fail gates always override AI rubric scores (`min(code_fraction, ai_fraction)`).
+- **BYOD Persistence & Audit Continuity (`byod.py`, `orchestrator.py`, `cli.py`):** Uploading college docs persists ingested `EvidenceChunk`s to `outputs/<run-id>/byod_chunks.json`. Subsequent `audit` / `repair` commands accept `--college-docs`, inherit `provider`/`model` from `run_manifest.json` when omitted, and restore `byod_chunks.json` if `--college-docs` is not re-supplied.
+- **LaTeX & PyMuPDF Publication (`latex_pdf.py`):** On `PUBLISHABLE`, `generate_playbook_latex_and_pdf` writes `published_sop.tex` and compiles `published_sop.pdf` (`pdflatex`/`tectonic` with `MIKTEX_ENABLE_INSTALLER=f`, `15s` timeout, UTF-8 safe decode, and automatic fallback to PyMuPDF rendering).
 
 ---
 
-## 3. Core Pydantic Data Contracts (`src/sop_pipeline/models/`)
+## 3. Dense Index & Hybrid RAG (`src/sop_pipeline/rag/`)
 
-All models inherit from `Strict(BaseModel)` with `model_config = ConfigDict(extra="forbid")` so unexpected LLM keys fail immediately:
-
-- **`ChapterSpec`**: `id` (`CH-01`..`CH-08`), `title`, `type` (`static | dynamic | hybrid`), `dependencies: list[str]`, `required_fields`, `retrieval_queries`.
-- **`EvidenceChunk`**: `chunk_id`, `doc_id`, `corpus`, `authority_tier`, `jurisdiction` (`IN | GLOBAL_WHO | US | ...`), `effective_date`, `status` (`active | superseded | ...`), `page_number`, `section_ref`, `source_url`, `sha256`, `text`.
-- **`ChapterDraft`**: Strictly typed steps/fields with field-level validators rejecting unresolved placeholders via `re.compile(r"\b(TBD|TODO|XXX)\b|TBD_PHONE|\{\{.*?\}\}|\[INSERT.*?\]|\[.*?\]|<.*?>", re.I)`.
-- **`RubricScore` & `ChapterAuditReport`**: 7 parameter scores (`Schema 15`, `Legal 25`, `Safety 20`, `Evidence 15`, `Static 10`, `Consistency 10`, `Clarity 5`), explicit rubric anchors, `hard_fail_gates: list[HardFailGate]`, and `status` (`ACCEPTED|PASS`, `ACCEPTED|FAIL`, `NOT_GENERATED`, `SKIPPED_UPSTREAM_FAILED`, `STATIC|FAIL`). Note: Python computes numeric totals from rubric anchors—never trust raw LLM arithmetic.
-- **`RunManifest`**: Run ID, timestamps, per-chapter input fingerprints, attempt histories, and overall `PUBLISHABLE` / `BLOCKED` decision.
+- **`ChromaDenseIndex` (`dense_index.py`):** Persists collections keyed by normalized `embedding_model` and checks `(corpus_sig, collection.count(), embedding_dim)` before reuse. Any mismatch in chunk hashes, model, or embedding dimension (`InvalidDimensionException` or stored `embedding_dim != len(q_vec)`) automatically deletes and rebuilds the collection cleanly.
+- **`HybridRetriever` (`retriever.py`):** Executes metadata pre-filtering (`status="active"`, `jurisdiction in {"IN", "GLOBAL_WHO"}`), injection quarantine (`sanitizer.py`), BM25 + dense RRF (`k=60`), token-overlap + `min_relevance_score` gating (wired from `SOPConfig`), evidence abstention (`INSUFFICIENT_EVIDENCE`), and same-tier contradiction detection (`SOURCE_CONFLICT`).
+- **RAG Evaluation (`eval_rag.py`):** Evaluates 15 queries for `recall@5 >= 0.85` and `abstention_accuracy == 1.0`.
 
 ---
 
-## 4. Common Extension Workflows
+## 4. Testing & Verification
 
-### A. Adding a New SOP Chapter to the DAG
-1. Add a `ChapterSpec` entry defining `id`, `type`, `dependencies`, and `retrieval_queries`.
-2. Verify the chapter DAG remains acyclic (topological sort check in the orchestrator).
-3. If the chapter has immutable legal or contact invariants, create a versioned JSON file in `static_canonical/` and register its SHA-256 in `static_canonical/registry.json`.
-4. Add targeted retrieval queries to the ~15-query RAG evaluation set (`recall@5`) and add corresponding E2E/fault tests.
-
-### B. Ingesting New Authoritative Documents into ChromaDB + BM25
-1. Place the source extract (e.g., via PyMuPDF page/section extraction) in the appropriate `knowledge_base/` subfolder (`legal_regulatory/`, `public_health/`, `institutional_ops/`, or `approved_templates/`).
-2. Record `doc_id`, `authority_tier`, `jurisdiction` (`IN` or `GLOBAL_WHO`), `effective_date`, `status="active"`, `page_number`, `section_ref`, `source_url`, and `sha256` in `knowledge_base/manifest.json`.
-3. Rebuild the local ChromaDB (`gemini-embedding-2` in live mode) and BM25 indexes. Remember: the embedding model name must be included in the index metadata and checkpoint fingerprint key.
-4. Keep negative test fixtures (e.g., `jurisdiction="US"` FERPA, `status="superseded"` IPC 309, prompt-injection text) explicitly tagged so pre-filters and sanitizers remain verified.
-
-### C. Updating Static Canonical Checksums
-1. Edit `static_canonical/ch02_legal_baseline.json` or `ch05_escalation_matrix.json` and bump its SemVer (`version` and `effective_date`).
-2. Recompute the exact SHA-256 digest and update `static_canonical/registry.json`.
-3. Run `pytest tests/test_fault_injection.py` to confirm normal runs pass and deliberate tampering still triggers `STATIC_HASH_MISMATCH` / `GATE_STATIC_INTEGRITY` (exit `4`).
-
-### D. Adding a New Rubric Gate or Deterministic Validator
-1. Define the new enum value in `HardFailGate` (e.g., `GATE_NEW_RULE`).
-2. Implement the deterministic check in the validator or cross-chapter consistency engine (never rely solely on prompt instructions).
-3. Wire the gate into `publication_gate` so any trigger forces `status="BLOCKED"` (exit `3`) regardless of numeric mean.
-4. Add a deterministic fault injection plan in `FaultInjectingMockProvider` and a corresponding regression test in `tests/test_fault_injection.py`.
-
----
-
-## 5. Testing & Fault-Injection Harness
-
-All 13 mandatory scenarios from [Failure Analysis](failure_analysis.md#reference-mandatory-13-scenario-fault-injection-matrix-section-31) must run offline via `FaultInjectingMockProvider` through the real production graph:
+Run the full offline suite (`tests/conftest.py` isolates temp workspace copies ignoring `.chroma` caches):
 
 ```bash
-# Run full unit, RAG security, E2E, and 13 fault-injection tests with coverage
-pytest -v --cov=sop_pipeline tests/
+.\.venv\Scripts\pytest.exe -v
 ```
 
-Required test invariants:
-- `MockProvider` output is 100% deterministic across runs.
-- Unrelated / weak queries return `INSUFFICIENT_EVIDENCE` with LLM drafter `call_count == 0`.
-- Quarantined prompt-injection chunks are logged (`PROMPT_INJECTION_QUARANTINED`) and never reach the LLM prompt.
-- `resume` asserts already-valid chapters are **not** regenerated (`call_count` unchanged).
-- `BLOCKED` runs exit with code `3` (or `4` for static integrity) and write **no** `published_sop.json`.
+Test coverage (`63` tests across 11 files):
+- `tests/test_fault_injection.py`: 13 mandatory fault-injection matrix tests.
+- `tests/test_audit_repair_and_live_gates.py`: Audit-to-repair recovery, live `UNAUDITED` fail-closed tests, consistency failure blocking, and rule priority.
+- `tests/test_root_cause_repairs.py`: Dotted Pydantic path extraction, clause-level safety negation vs. directives, and empty `evidence_ids` / root schema recovery.
+- `tests/test_phase2_architecture.py`: Deterministic live assembly of `CH-02`/`CH-05`, canonical helpline audit checks, graph-based `repair` mode, `audit` provider/BYOD cache continuity, and YAML config/`min_relevance_score` wiring.
+- `tests/test_byod_ingestion.py`, `tests/test_rag_security.py`, `tests/test_rag_dense_ingest_eval.py`: BYOD parsing, PII blocking, injection quarantine, Chroma dimension rebuilds, and RRF evaluation.
+- `tests/test_openai_provider.py`, `tests/test_consistency_and_telemetry.py`, `tests/test_latex_pdf.py`, `tests/test_ui_app.py`, `tests/test_cli_e2e.py`, `tests/test_viewer_and_release.py`: Provider transports, telemetry metrics, LaTeX/PDF fallback, Streamlit `AppTest` smoke, CLI E2E, and secret-leak guardrails.
 
 ---
 
-## 6. Release & Clean-Checkout Verification Checklist
-
-Execute these steps before tagging or submitting a release archive:
+## 5. Release & Clean-Checkout Verification
 
 ```bash
-# 1. Verify clean working tree and zero leaked keys or PII
-git status
-# (Scan ai_interaction_log/ and codebase for API keys or real personal data)
-
-# 2. Commit and capture exact 40-character SHA
-git add .
+git status -s
+git add -A
 git commit -m "Release v1.0: Mental Wellness Crisis Response SOP Pipeline"
-git rev-parse HEAD
-
-# 3. Build release ZIP directly from committed HEAD (excludes .git and ignored files)
 git archive --format=zip --output=sop_crisis_pipeline_release.zip HEAD
-
-# 4. Clean-environment unzip & verification
-mkdir -p /tmp/clean_verify && unzip sop_crisis_pipeline_release.zip -d /tmp/clean_verify
-cd /tmp/clean_verify
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt && pip install -e .
-pytest -v
-python -m sop_pipeline run --provider mock --run-id verify_full
-python -m sop_pipeline generate --provider mock --run-id verify_gen
-python -m sop_pipeline audit --run-id verify_gen
-python -m sop_pipeline resume --run-id verify_full
-python -m sop_pipeline repair --run-id verify_full --chapters CH-02
 ```
 
-Also record the exact Python version used (e.g., `Python 3.11.x`) in `README.md` once the environment is verified, and ensure all demo artifacts (`pytest -v`, `PUBLISHED` mock run, `BLOCKED` exit code `3` fault run, and targeted `repair`) are reproducible from the extracted ZIP.
+Extract `sop_crisis_pipeline_release.zip` into a clean directory, install `requirements.txt` + `-e .`, and run `pytest -v` plus `python -m sop_pipeline run --provider mock --run-id verify_full`.

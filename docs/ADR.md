@@ -1,90 +1,76 @@
-# Architecture Decision Records (Section 1H)
+# Architecture Decision Records (ADRs)
 
-This document records the six core architectural decisions for the **Mental Wellness Crisis Response SOP Pipeline**, reconciling both source specifications (PDF 1 Section 2.8 and PDF 2 Section 4.6 / 1H).
+This document records the core architectural decisions for **AegisCampus / Mental Wellness Crisis Response SOP Pipeline**.
 
 ---
 
-## ADR-001: LangGraph `StateGraph` with Deterministic Python Rules vs. Custom State Machine or Autonomous Agent Framework
+## ADR-001: LangGraph `StateGraph` with Deterministic Python Rules vs. Autonomous Agent Loops
 
 - **Status:** Accepted
-- **Context:** The pipeline must orchestrate retrieval, drafting, deterministic validation, targeted repair, independent auditing, cross-chapter consistency checks, and atomic checkpointing across an 8-chapter DAG while isolating failures so unrelated chapters continue.
-- **Decision:** Use **LangGraph (`StateGraph`)** for explicit node/edge state transitions while keeping all pass/fail logic, retry budgets, SHA-256 verification, and publication gating in **pure deterministic Python**.
-- **Alternatives Considered:**
-  - *Custom ad-hoc state machine:* Fewer dependencies, but requires reimplementing graph routing, typed state merges, and conditional loops manually.
-  - *Autonomous tool-calling agent frameworks:* Too non-deterministic; giving the drafter autonomous tool loops risks prompt-injection execution and unpredictable control flow.
+- **Context:** The pipeline must orchestrate retrieval, drafting, deterministic validation, targeted repair, independent auditing, cross-chapter consistency checks, and atomic checkpointing across an 8-chapter DAG (`CH-01`..`CH-08`) while isolating failures so independent chapters continue.
+- **Decision:** Use **LangGraph (`StateGraph`)** for explicit node/edge state transitions while keeping all pass/fail logic, retry budgets, SHA-256 verification, safety gates, numeric scoring, and publication gating in **pure deterministic Python**.
 - **Consequences:**
-  - (+) Explicit, inspectable DAG transitions (`retrieve -> draft -> validate -> repair -> audit -> consistency -> gate`) and clean separation between probabilistic LLM nodes and deterministic Python guards.
-  - (+) Optional LangSmith tracing (`LANGCHAIN_TRACING_V2=true`) integrates cleanly in live mode while staying off in mock mode.
+  - (+) Explicit, inspectable DAG transitions (`retrieve -> generate -> validate <-> repair -> audit -> consistency -> publication_gate`) shared cleanly by both `run`/`resume` and `repair` modes.
+  - (+) Zero LLM autonomy over gate decisions or rubric arithmetic.
   - (–) Adds a pinned framework dependency (`langgraph==1.3.1`).
 
 ---
 
-## ADR-002: Hosted OpenAI API-Compatible Model Endpoint (`OPENAI_API_KEY` / `OPENAI_BASE_URL`) vs. Local Language Models
+## ADR-002: OpenAI-Compatible HTTP Client + Provider Presets (`openai`, `groq`, `gemini`, `mock`) vs. Local Weights
 
-- **Status:** Accepted (Updated for OpenAI-Compatible AI Credits Endpoint)
-- **Context:** Reviewers and campus teams must run the pipeline on standard laptops without GPU hardware or multi-gigabyte model downloads. In addition, the project uses an OpenAI API-compatible AI credits key (`OPENAI_API_KEY`, optional `OPENAI_BASE_URL`) instead of separate Groq/Gemini keys.
-- **Decision:** Use a single **OpenAI Chat Completions API-compatible provider** (`OpenAICompatibleProvider` via `httpx`) defaulting to `gpt-4o-mini` (configurable via `SOP_MODEL` / `OPENAI_MODEL` and `OPENAI_BASE_URL`), while keeping **`FaultInjectingMockProvider`** offline by default and using **no local LLM**.
-- **Alternatives Considered:**
-  - *Local open-weight models (Ollama / vLLM):* Avoids API keys, but breaks clean-checkout portability on CPU-only laptops and slows CI verification.
-  - *Separate Groq/Gemini SDKs:* Replaced by a single OpenAI-compatible HTTP client matching the user's AI credits key and supporting any compatible gateway.
+- **Status:** Accepted (Updated)
+- **Context:** Campus teams and reviewers run on standard laptops without GPUs, using either OpenAI-compatible AI credits gateways (`OPENAI_API_KEY` / `OPENAI_BASE_URL`), Groq (`GROQ_API_KEY`), Gemini OpenAI-compatible endpoints (`GEMINI_API_KEY`), or offline mock execution.
+- **Decision:** Use a unified **`OpenAICompatibleProvider`** built on `httpx` with isolated per-provider env resolution (preventing `OPENAI_MODEL` / `OPENAI_BASE_URL` leakage into `groq`/`gemini` runs), paired with offline **`FaultInjectingMockProvider`**.
 - **Consequences:**
-  - (+) Zero GPU or local weight downloads; works with OpenAI and any OpenAI-compatible AI credits proxy (`OPENAI_BASE_URL`).
-  - (–) Live runs require `OPENAI_API_KEY`, network access, rate-limit backoff, and explicit provider timeout handling (tested via Fault #8).
+  - (+) Zero GPU or local model weight downloads; identical orchestration across mock and live providers.
+  - (+) Built-in `usage_summary` token/call telemetry surfaced directly in CLI manifests and the UI top bar.
 
 ---
 
-## ADR-003: Local Hybrid RAG (BM25 + ChromaDB + RRF) vs. Hosted Vector Database
+## ADR-003: Local Hybrid RAG (BM25 + Dimension-Safe ChromaDB + RRF) with BYOD & PII Gate
 
-- **Status:** Accepted
-- **Context:** The SOP draws from four curated, versioned local corpora (`legal_regulatory`, `public_health`, `institutional_ops`, `approved_templates`) and must run completely offline in mock mode with deterministic provenance (`chunk_id`, `status`, `jurisdiction`, `page_number`, `sha256`).
-- **Decision:** Use **local persistent ChromaDB** (with `gemini-embedding-2` in live mode, or offline TF-IDF/hash embeddings in mock mode) combined with **`rank-bm25`** lexical search, fused via **Reciprocal Rank Fusion (`k = 60`, top-8 narrowed to top-5)** and strict metadata pre-filtering (`status="active"`, `jurisdiction in ["IN", "GLOBAL_WHO"]`).
-- **Alternatives Considered:**
-  - *Hosted vector database (Pinecone, Qdrant Cloud, Weaviate Cloud):* Adds network dependency, credentials, and external state that break zero-key clean-checkout verification.
-  - *Pure dense search or pure BM25:* Dense search alone can miss exact statutory section numbers (e.g., `MHCA Sec. 115` or `14416`), while BM25 alone misses semantic phrasing.
-- **Consequences:**
-  - (+) 100% reproducible, local, and offline-capable in mock mode; preserves exact chunk hashes and metadata filters.
-  - (–) Limited to curated institutional/statutory corpus scale (hundreds to low thousands of chunks), which fits this domain.
-
----
-
-## ADR-004: Verbatim SHA-256 Static Injection vs. LLM-Generated Statutory & Contact Text
-
-- **Status:** Accepted
-- **Context:** Even minor LLM paraphrasing of Indian statutory rights (`MHCA 2017` ss. 4, 23, 94, 97, 115) or a single altered digit in emergency numbers (`112`, Tele-MANAS `14416`, synthetic 24x7 campus helpline) can cause severe operational or legal harm.
-- **Decision:** Store immutable legal clauses (`CH-02`), escalation directories (`CH-05`), and core emergency sequence invariants (`CH-01`) as SemVer-versioned JSON/YAML files under `static_canonical/` with SHA-256 checksums in `registry.json`. Inject them **verbatim** via deterministic template slots and verify hashes pre-generation and post-assembly.
-- **Alternatives Considered:**
-  - *Prompt-injected legal/contact drafting by the LLM:* Risk of subtle wording drift, omitted statutory caveats, or hallucinated phone extensions.
-- **Consequences:**
-  - (+) Zero wording drift on critical clauses and numbers; tampering or staleness immediately triggers `GATE_STATIC_INTEGRITY` (exit code `4`).
-  - (–) Requires manual upkeep and re-versioning of `static_canonical/` files and `registry.json` hashes when laws or synthetic rosters change. (Hashes detect modifications, not initial human authoring errors.)
-
----
-
-## ADR-005: Targeted Field-Level Repair + Atomic Checkpointing vs. Full Chapter Regeneration
-
-- **Status:** Accepted
-- **Context:** When a chapter fails a single field check (e.g., a placeholder in one step or an unsupported citation ID), regenerating the entire chapter wastes tokens, risks breaking previously valid fields, and increases latency. Interrupted runs also must not discard already-validated chapters.
+- **Status:** Accepted (Updated)
+- **Context:** SOP chapters combine national statutory/public-health sources with institution-specific hostel/clinic rules (BYOD uploads), while strictly blocking foreign (`US`) or `superseded` chunks, prompt injections, and personal identifiers (PII).
 - **Decision:**
-  1. Perform up to **2 targeted field-level repairs**—sending only failing field paths, violation diagnostics, and targeted evidence while hashing passing fields to verify they are untouched—before falling back to **1 full chapter regeneration**.
-  2. Write `run_manifest.json` and chapter artifacts **atomically** (`temp file -> os.replace`) with full input fingerprints (`SHA-256(prompt_version + schema_version + model_settings + static_registry_hash + corpus_hash + upstream_hashes)`).
-- **Alternatives Considered:**
-  - *Full chapter regeneration on every validation error:* Simpler code, but non-local mutations frequently introduce new defects into previously valid sections.
+  1. Combine `rank-bm25` lexical ranking with local persistent `ChromaDenseIndex` (or offline hash-TF dense vectors in mock mode), fused via Reciprocal Rank Fusion (`k = 60`), token overlap, and configurable `min_relevance_score`.
+  2. Store `embedding_dim` alongside `embedding_model` and `corpus_sig` in Chroma collection metadata and rebuild automatically on dimension mismatches.
+  3. Validate uploaded BYOD docs (`.pdf`, `.md`, `.txt`, `.yaml`, `.yml`, `.json`) through `scan_text_for_pii` before replacing `institutional_ops` chunks, persisting a run-local `byod_chunks.json` snapshot for subsequent `audit`/`repair` runs.
 - **Consequences:**
-  - (+) Preserves passing fields, converges faster on localized defects, enables idempotent `resume` and targeted `repair`, and preserves all attempt diffs for root-cause auditing.
-  - (–) More validation and field-merging logic to maintain and unit test.
+  - (+) Zero `.chroma` dimension crashes when switching embeddings or running clean isolated tests.
+  - (+) Reproducible citation resolution across `generate -> audit` and `run -> repair` even without re-passing `--college-docs`.
 
 ---
 
-## ADR-006: Independent Hard-Fail Gates & Shared-Path Fault-Injecting `MockProvider` vs. Average-Only Scoring & Separate Demo Script
+## ADR-004: Deterministic Static Assembly & SHA-256 Integrity Verification (`CH-02`, `CH-05`)
 
-- **Status:** Accepted
-- **Context:** In safety-critical emergency SOPs, a high aggregate average (e.g., 91/100 across 7 chapters) can mask a missing chapter, a `TBD` phone number, or a fatal timing contradiction (e.g., waiting 24 hours before calling `112`). Furthermore, demo-only scripts create false confidence when they bypass the production orchestrator.
+- **Status:** Accepted (Updated)
+- **Context:** Minor LLM paraphrasing of `MHCA 2017` statutory provisions (`CH-02`) or a single altered digit in emergency numbers (`112`, Tele-MANAS `14416`, synthetic campus helplines `+91-000-555-0100..0103` in `CH-05`) creates safety and legal hazards.
 - **Decision:**
-  1. Enforce **six independent hard-fail gates** (`GATE_SCHEMA_OR_PLACEHOLDER`, `GATE_UNSUPPORTED_CLAIM`, `GATE_STATIC_INTEGRITY`, `GATE_CROSS_CHAPTER_CONTRADICTION`, `GATE_INCOMPLETE_COVERAGE`, `GATE_SAFETY_VIOLATION`) alongside numeric thresholds (every chapter $\ge 80$, aggregate mean $\ge 85$, 100% coverage, human sign-off).
-  2. Route `FaultInjectingMockProvider` through the **exact same LangGraph pipeline, RAG engine, validators, and checkpoint stack** as live providers.
-- **Alternatives Considered:**
-  - *Average-score-only release gate:* Dangerously hides single-chapter safety failures behind high scores on other chapters.
-  - *Separate offline demo script:* Leaves the real orchestration, retry, and checkpoint paths untested offline.
+  1. Store immutable legal clauses and escalation rosters under `static_canonical/` with SemVer metadata and SHA-256 digests in `registry.json` (verified up front; exit `4` on mismatch).
+  2. In non-faulted/live runs, assemble `CH-02` and `CH-05` deterministically from `static_canonical/*.json` via `_build_static_chapter_draft_json` without calling `provider.complete()`.
+  3. Deterministically verify required statutory section numbers (`115`, `23`, `94`, `97`) and canonical `CH-05` phone digits in `audit_chapter_draft`, triggering `GATE_STATIC_INTEGRITY` on any omission.
 - **Consequences:**
-  - (+) Guarantees that every test in the 13-scenario fault matrix proves real production behavior; ensures zero unsafe SOPs are released.
-  - (–) Fewer automatic passes (stricter release bar) and requires maintaining deterministic fault fixtures alongside code changes.
+  - (+) Eliminates paraphrasing drift and saves completion tokens on static canonical chapters while still running full live auditing and consistency checks.
+
+---
+
+## ADR-005: Dotted-Path Targeted Repair + Clause-Level Safety & Fail-Closed `UNAUDITED` Gates
+
+- **Status:** Accepted (Updated)
+- **Context:** Coarse error reporting (`["$"]`) previously locked broken steps in `passing_hashes` during repair, while 1-word lookbehinds in safety regexes falsely flagged prohibition statements (*"avoid ... using physical restraint"*). Meanwhile, silent fallback to code-only scores when a live AI auditor timed out created a false-pass risk.
+- **Decision:**
+  1. Extract exact Pydantic error locations (`steps[i].field`) in `validate_draft_deterministic` and skip `passing_hashes` locking when whole-document/steps schema errors (`"$"`, `"steps"`) occur.
+  2. Evaluate coercive/seclusion wording per clause (`has_unsafe_coercive_instruction`) so clear prohibitions pass while affirmative coercive instructions remain blocked.
+  3. Mark chapters `UNAUDITED` (`scored=False`) and force `BLOCKED` whenever live AI auditing or cross-chapter AI consistency fails, times out, or returns malformed JSON, enforcing `min(code_fraction, ai_fraction)` and hard-fail gate precedence.
+- **Consequences:**
+  - (+) Localized repairs converge reliably on schema/citation errors and safety-wording issues without weakening hard-fail boundaries.
+
+---
+
+## ADR-006: LaTeX Publication Pipeline with Non-Interactive PyMuPDF Fallback (`latex_pdf.py` + `ui/app.py`)
+
+- **Status:** Accepted (New)
+- **Context:** Operators need readable, publication-grade printable PDFs and `.tex` sources directly from `PUBLISHABLE` runs and the Streamlit UI without MiKTeX auto-installer prompts stalling headless runs or tests.
+- **Decision:** Generate structured `published_sop.tex` and compile via native `pdflatex`/`tectonic` with `MIKTEX_ENABLE_INSTALLER=f`, a `15s` timeout per pass, UTF-8 replacement decoding, and automatic fallback to PyMuPDF (`pymupdf-latex-fallback`). Gate formal human counsellor sign-off through `signoff.json` in `ui/app.py`.
+- **Consequences:**
+  - (+) Fast, bounded PDF generation across machines with or without a full TeX distribution installed.

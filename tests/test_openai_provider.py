@@ -211,11 +211,17 @@ def test_config_and_runner_with_openai_provider(
                 "provisional": False,
             }
         )
-        return httpx.Response(200, json={"choices": [{"finish_reason": "stop", "message": {"content": content}}]})
+        return httpx.Response(
+            200,
+            json={
+                "choices": [{"finish_reason": "stop", "message": {"content": content}}],
+                "usage": {"prompt_tokens": 500, "completion_tokens": 200, "total_tokens": 700},
+            },
+        )
 
     mock_http = httpx.Client(transport=httpx.MockTransport(ok_handler))
     wired_provider = OpenAICompatibleProvider(
-        model="credits-gpt",
+        model="gpt-4o-mini",
         api_key="sk-credits-env",
         base_url="https://proxy.example.invalid/v1",
         http_client=mock_http,
@@ -224,3 +230,8 @@ def test_config_and_runner_with_openai_provider(
     manifest, code = runner.execute(mode="run", specs=[CHAPTER_SPECS[0]])
     assert code == 0
     assert manifest.chapters["CH-01"].status == ChapterStatus.ACCEPTED_PASS
+    assert manifest.usage_summary["api_calls"] == 2
+    assert manifest.usage_summary["prompt_tokens"] == 500
+    assert manifest.usage_summary["completion_tokens"] == 200
+    assert manifest.usage_summary["total_tokens"] == 700
+    assert manifest.usage_summary["cost_usd"] is not None

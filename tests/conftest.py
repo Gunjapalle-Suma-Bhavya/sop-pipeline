@@ -18,7 +18,11 @@ def isolated_env(tmp_path: Path) -> SOPConfig:
     kb_dst = tmp_path / "knowledge_base"
     st_dst = tmp_path / "static_canonical"
     out_dst = tmp_path / "outputs"
-    shutil.copytree(PROJECT_ROOT / "knowledge_base", kb_dst)
+    shutil.copytree(
+        PROJECT_ROOT / "knowledge_base",
+        kb_dst,
+        ignore=shutil.ignore_patterns(".chroma"),
+    )
     shutil.copytree(PROJECT_ROOT / "static_canonical", st_dst)
     return SOPConfig(
         provider="mock",

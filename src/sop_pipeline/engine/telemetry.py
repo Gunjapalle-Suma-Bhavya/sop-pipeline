@@ -65,7 +65,7 @@ def aggregate_run_metrics(outputs_dir: Path) -> dict[str, Any]:
             c_counter["total"] += 1
             if cp.status == ChapterStatus.ACCEPTED_PASS:
                 c_counter["passed"] += 1
-            elif cp.status in {ChapterStatus.ACCEPTED_FAIL, ChapterStatus.STATIC_FAIL}:
+            elif cp.status in {ChapterStatus.ACCEPTED_FAIL, ChapterStatus.STATIC_FAIL, ChapterStatus.UNAUDITED}:
                 c_counter["failed"] += 1
             elif cp.status == ChapterStatus.NOT_GENERATED:
                 c_counter["not_generated"] += 1

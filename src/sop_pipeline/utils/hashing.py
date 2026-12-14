@@ -39,6 +39,7 @@ def compute_input_fingerprint(
     corpus_manifest_hash: str,
     upstream_hashes: dict[str, str],
     fault_scenario: str | None = None,
+    college_docs_hashes: dict[str, str] | None = None,
 ) -> str:
     """Compute full checkpoint fingerprint for idempotent resume and staleness invalidation."""
     return sha256_json(
@@ -51,6 +52,7 @@ def compute_input_fingerprint(
             "embedding_model": embedding_model,
             "static_registry_hash": static_registry_hash,
             "corpus_manifest_hash": corpus_manifest_hash,
+            "college_docs_hashes": college_docs_hashes or {},
             "upstream_hashes": upstream_hashes,
             "fault_scenario": fault_scenario or "",
         }

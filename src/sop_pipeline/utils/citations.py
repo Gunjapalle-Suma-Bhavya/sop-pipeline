@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import re
+from typing import Any
+
+from pydantic import ValidationError
 
 from sop_pipeline.models import PLACEHOLDER_PATTERN, ChapterDraft, EvidenceChunk
 
@@ -12,6 +16,22 @@ INLINE_CIT_PATTERN = re.compile(r"\[CIT:[A-Za-z0-9_:-]+\]")
 def find_placeholders(text: str) -> list[str]:
     """Return any unresolved placeholder tokens matched in text."""
     return [m.group(0) for m in PLACEHOLDER_PATTERN.finditer(text)]
+
+
+def _format_pydantic_loc(loc: tuple[Any, ...]) -> str:
+    """Convert Pydantic error location tuple like ('steps', 2, 'evidence_ids') -> 'steps[2].evidence_ids'."""
+    if not loc:
+        return "$"
+    parts: list[str] = []
+    for item in loc:
+        if isinstance(item, int):
+            if parts:
+                parts[-1] = f"{parts[-1]}[{item}]"
+            else:
+                parts.append(f"[{item}]")
+        else:
+            parts.append(str(item))
+    return ".".join(parts)
 
 
 def validate_draft_deterministic(
@@ -30,12 +50,10 @@ def validate_draft_deterministic(
 
     try:
         draft = ChapterDraft.model_validate_json(raw_json)
-    except Exception as exc:
+    except ValidationError as exc:
         msg = str(exc)
         if "placeholder" in msg.lower():
             try:
-                import json
-
                 raw_obj = json.loads(raw_json)
                 bad_fields: list[str] = []
                 for idx, step in enumerate(raw_obj.get("steps", [])):
@@ -46,6 +64,9 @@ def validate_draft_deterministic(
                 return None, ["PLACEHOLDER"], bad_fields or ["steps"]
             except Exception:
                 return None, ["PLACEHOLDER"], ["steps"]
+        schema_fields = list(dict.fromkeys(_format_pydantic_loc(err.get("loc", ())) for err in exc.errors()))
+        return None, ["SCHEMA"], schema_fields or ["$"]
+    except Exception:
         return None, ["SCHEMA"], ["$"]
 
     if draft.id != expected_chapter_id:

@@ -11,3 +11,4 @@ chromadb==1.5.9
 pymupdf==2.2
 pytest==9.2.0
 pytest-cov==7.1.0
+streamlit==1.68.0

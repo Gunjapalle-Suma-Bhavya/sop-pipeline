@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from enum import Enum
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -37,6 +37,7 @@ class ChapterStatus(str, Enum):
     ACCEPTED_PASS = "ACCEPTED|PASS"
     ACCEPTED_FAIL = "ACCEPTED|FAIL"
     PROVISIONAL = "PROVISIONAL"
+    UNAUDITED = "UNAUDITED"
     NOT_GENERATED = "NOT_GENERATED"
     SKIPPED_UPSTREAM_FAILED = "SKIPPED_UPSTREAM_FAILED"
     STATIC_FAIL = "STATIC|FAIL"
@@ -212,6 +213,7 @@ class ChapterAuditReport(StrictModel):
     errors: list[str] = Field(default_factory=list)
     findings: list[str] = Field(default_factory=list)
     scored: bool = True
+    llm_anchors: dict[str, Any] | None = None
 
 
 class AttemptRecord(StrictModel):
@@ -248,6 +250,7 @@ class RunManifest(StrictModel):
     schema_version: str
     static_registry_hash: str
     corpus_manifest_hash: str
+    college_docs_hashes: dict[str, str] = Field(default_factory=dict)
     overall_status: Literal["IN_PROGRESS", "PUBLISHABLE", "BLOCKED", "STATIC_ERROR"]
     effective_publishable_score: float = 0.0
     diagnostic_only_mean: float | None = None
@@ -258,3 +261,4 @@ class RunManifest(StrictModel):
     consistency_conflicts: list[str] = Field(default_factory=list)
     human_approval_required: bool = True
     human_approved_by: str | None = None
+    usage_summary: dict[str, Any] = Field(default_factory=dict)

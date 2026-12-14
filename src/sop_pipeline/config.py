@@ -31,6 +31,7 @@ class SOPConfig:
     run_id: str = "run1"
     knowledge_base_dir: Path = field(default_factory=lambda: _default_project_root() / "knowledge_base")
     static_dir: Path = field(default_factory=lambda: _default_project_root() / "static_canonical")
+    college_docs_dir: Path | None = None
     fault_scenario: str | None = None
     prompt_version: str = "v1.0"
     schema_version: str = "v1.0"
@@ -67,13 +68,22 @@ def load_config(
             raise ConfigError("YAML config root must be a mapping.")
         cfg_dict.update(loaded)
 
+    resolved_provider = (
+        (cli_overrides or {}).get("provider")
+        or os.getenv("SOP_PROVIDER")
+        or cfg_dict.get("provider")
+        or "mock"
+    )
+    use_openai_env = resolved_provider == "openai"
+
     env_map = {
         "provider": os.getenv("SOP_PROVIDER"),
-        "model": os.getenv("SOP_MODEL") or os.getenv("OPENAI_MODEL"),
-        "base_url": os.getenv("SOP_BASE_URL") or os.getenv("OPENAI_BASE_URL"),
+        "model": (os.getenv("SOP_MODEL") or os.getenv("OPENAI_MODEL")) if use_openai_env else None,
+        "base_url": (os.getenv("SOP_BASE_URL") or os.getenv("OPENAI_BASE_URL")) if use_openai_env else os.getenv("SOP_BASE_URL"),
         "embedding_model": os.getenv("SOP_EMBEDDING_MODEL") or os.getenv("OPENAI_EMBEDDING_MODEL"),
         "output_dir": os.getenv("SOP_OUTPUT_DIR"),
         "run_id": os.getenv("SOP_RUN_ID"),
+        "college_docs_dir": os.getenv("SOP_COLLEGE_DOCS"),
         "fault_scenario": os.getenv("SOP_FAULT_SCENARIO"),
         "prompt_version": os.getenv("SOP_PROMPT_VERSION"),
     }
@@ -87,6 +97,7 @@ def load_config(
                 cfg_dict[k] = v
 
     defaults = SOPConfig()
+    raw_college_docs = cfg_dict.get("college_docs_dir", defaults.college_docs_dir)
     merged: dict[str, Any] = {
         "provider": cfg_dict.get("provider", defaults.provider),
         "model": cfg_dict.get("model", defaults.model),
@@ -96,12 +107,22 @@ def load_config(
         "run_id": cfg_dict.get("run_id", defaults.run_id),
         "knowledge_base_dir": Path(cfg_dict.get("knowledge_base_dir", defaults.knowledge_base_dir)),
         "static_dir": Path(cfg_dict.get("static_dir", defaults.static_dir)),
+        "college_docs_dir": Path(raw_college_docs) if raw_college_docs else None,
         "fault_scenario": cfg_dict.get("fault_scenario", defaults.fault_scenario),
         "prompt_version": cfg_dict.get("prompt_version", defaults.prompt_version),
         "schema_version": cfg_dict.get("schema_version", defaults.schema_version),
+        "max_repair_retries": int(cfg_dict.get("max_repair_retries", defaults.max_repair_retries)),
+        "max_full_regens": int(cfg_dict.get("max_full_regens", defaults.max_full_regens)),
+        "max_provider_retries": int(cfg_dict.get("max_provider_retries", defaults.max_provider_retries)),
+        "context_limit_tokens": int(cfg_dict.get("context_limit_tokens", defaults.context_limit_tokens)),
+        "output_cap_tokens": int(cfg_dict.get("output_cap_tokens", defaults.output_cap_tokens)),
+        "min_evidence_chunks": int(cfg_dict.get("min_evidence_chunks", defaults.min_evidence_chunks)),
+        "min_relevance_score": float(cfg_dict.get("min_relevance_score", defaults.min_relevance_score)),
     }
 
-    if merged["provider"] not in {"mock", "openai"}:
-        raise ConfigError(f"Unsupported provider '{merged['provider']}'. Choose mock or openai.")
+    if merged["provider"] not in {"mock", "openai", "groq", "gemini"}:
+        raise ConfigError(
+            f"Unsupported provider '{merged['provider']}'. Choose mock, openai, groq, or gemini."
+        )
 
     return SOPConfig(**merged)

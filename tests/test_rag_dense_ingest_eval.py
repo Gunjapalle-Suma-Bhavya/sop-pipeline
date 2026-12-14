@@ -120,3 +120,45 @@ def test_rag_eval_recall_at_5_and_abstention(isolated_env: SOPConfig) -> None:
     assert report.total_queries == 15
     assert report.recall_at_5 >= 0.85
     assert report.abstention_accuracy == 1.0
+
+
+def test_chroma_dense_index_rebuilds_on_dimension_mismatch(isolated_env: SOPConfig) -> None:
+    """Persisted collection with a different embedding dimension is deleted and rebuilt cleanly."""
+    current_dim = 8
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        inputs = body["input"]
+        data = [{"index": i, "embedding": _deterministic_vec(t, dims=current_dim)} for i, t in enumerate(inputs)]
+        return httpx.Response(200, json={"data": data})
+
+    chroma_dir = isolated_env.knowledge_base_dir / ".chroma"
+    chunks = [
+        c
+        for c in load_corpus_chunks(isolated_env.knowledge_base_dir)
+        if c.status == "active" and c.jurisdiction in {"IN", "GLOBAL_WHO"} and "IGNORE" not in c.text
+    ]
+
+    embedder_8 = OpenAIEmbeddingClient(
+        model="text-embedding-3-small",
+        api_key="sk-test-embed",
+        base_url="https://credits.example.invalid/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    index_8 = ChromaDenseIndex(chroma_dir, embedder_8)
+    scores_8 = index_8.score_chunks("Tele-MANAS 14416 emergency 112", chunks)
+    assert len(scores_8) == len(chunks)
+    assert index_8._collection.metadata["embedding_dim"] == 8
+
+    # Simulate a same-model embedding response with a new vector dimension (e.g., 16 vs 8)
+    current_dim = 16
+    embedder_16 = OpenAIEmbeddingClient(
+        model="text-embedding-3-small",
+        api_key="sk-test-embed",
+        base_url="https://credits.example.invalid/v1",
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+    )
+    index_16 = ChromaDenseIndex(chroma_dir, embedder_16)
+    scores_16 = index_16.score_chunks("Tele-MANAS 14416 emergency 112", chunks)
+    assert len(scores_16) == len(chunks)
+    assert index_16._collection.metadata["embedding_dim"] == 16
